@@ -6,7 +6,7 @@ import type {
     SourceTabStatus,
     YouTubeMetadata,
     YouTubeTabReport,
-} from '../types';
+} from '../../types';
 
 const DEFAULT_OFFSET = 3;
 const INSPECT_DEBOUNCE_MS = 150;
