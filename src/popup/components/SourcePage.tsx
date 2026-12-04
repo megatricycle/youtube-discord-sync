@@ -50,7 +50,8 @@ export function SourcePage({ source }: SourcePageProps) {
             return getSourceTabInformation(currentTab.id!);
         },
         ...RETRY,
-        refetchInterval: TAB_INFORMATION_REFETCH_MS,
+        refetchInterval: (query) =>
+            query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
     });
 
     const { data: discordTabs, isLoading: discordTabsIsLoading } = useQuery<
