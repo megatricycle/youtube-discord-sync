@@ -1,14 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FaTimes } from 'react-icons/fa';
 import type { DiscordTabInformation, SourceTabInformation } from '../../types';
 import {
     getCurrentTab,
     getDiscordTabInformation,
     getSourceTabInformation,
+    stopSync,
 } from '../utils/chrome';
 import {
     hasMetadata,
     TAB_INFORMATION_REFETCH_MS,
 } from '../utils/tabInformation';
+import { Button } from './Button';
 import { DiscordCopySearchButton } from './DiscordCopySearchButton';
 import { DiscordSyncSelector } from './DiscordSyncSelector';
 import { ErrorPage } from './ErrorPage';
@@ -18,6 +21,8 @@ import { SourceSync } from './SourceSync';
 const RETRY = { retry: 15, retryDelay: 250 } as const;
 
 export function Discord() {
+    const queryClient = useQueryClient();
+
     const {
         data: tabInformation,
         error: tabInformationError,
@@ -35,6 +40,23 @@ export function Discord() {
     });
 
     const syncingSourceTabId = tabInformation?.syncingSourceTabId ?? null;
+
+    function handleStopSync() {
+        if (syncingSourceTabId === null || !tabInformation) {
+            return;
+        }
+
+        void stopSync(syncingSourceTabId, tabInformation.id).then(() => {
+            queryClient.invalidateQueries({
+                queryKey: ['discordTabInformation'],
+            });
+            queryClient.invalidateQueries({
+                queryKey: ['sourceTabInformation'],
+            });
+            queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
+            queryClient.invalidateQueries({ queryKey: ['playbackTimestamp'] });
+        });
+    }
 
     const {
         data: sourceInformation,
@@ -81,7 +103,15 @@ export function Discord() {
                 options={sourceInformation.options}
             />
             <hr className="mb-4" />
-            <div className="flex justify-end">
+            <div className="flex justify-between items-center">
+                <Button
+                    type="button"
+                    className="flex shrink-0 items-center gap-x-1 text-xs"
+                    onClick={handleStopSync}
+                >
+                    <FaTimes />
+                    <span>Stop syncing</span>
+                </Button>
                 <DiscordCopySearchButton
                     tabId={sourceInformation.id}
                     channelName={tabInformation.channelName}

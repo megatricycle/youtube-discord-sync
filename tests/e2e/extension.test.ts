@@ -495,6 +495,62 @@ test('unsyncs a Discord channel and returns its popup to the sync selector', asy
         .toBe(0);
 });
 
+test('stops an ongoing sync from the Discord popup', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    const youtubePage = await createYouTubePage(youtubeFinishedFixture);
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+    await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
+
+    // start syncing from the source popup
+    await youtubePage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    const syncButton = popup.getByRole('button', {
+        name: new RegExp(CHANNELS[0], 'i'),
+    });
+    await syncButton.click();
+
+    // the Discord channel follows the playback
+    await dispatchTimeUpdate(youtubePage);
+    const firstTimestamp = await getYoutubeTimestamp(
+        serviceWorker,
+        youtubePage,
+    );
+    await expectLatestChatVisibility(discordPage, firstTimestamp, true);
+
+    // the Discord popup offers to stop the sync
+    await discordPage.bringToFront();
+    const discordPopup = await openPopup(serviceWorker);
+    await discordPopup
+        .getByText('Fixture finished livestream')
+        .waitFor({ state: 'visible' });
+    await discordPopup.getByRole('button', { name: /Stop syncing/i }).click();
+
+    // stopping it returns the popup to the source selector
+    await discordPopup.getByText('Sync with').waitFor({ state: 'visible' });
+    await expect
+        .poll(() =>
+            discordPopup.getByText('Fixture finished livestream').count(),
+        )
+        .toBe(0);
+
+    // playback advances no longer move the channel
+    await dispatchTimeUpdate(youtubePage);
+    const secondTimestamp = await getYoutubeTimestamp(
+        serviceWorker,
+        youtubePage,
+    );
+    await expectLatestChatVisibility(discordPage, secondTimestamp, false);
+});
+
 test('unsyncs only one of two Discord channels', async () => {
     const serviceWorker = await launchExtension();
     const discordPages = await Promise.all([
