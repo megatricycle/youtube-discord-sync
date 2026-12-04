@@ -1,6 +1,9 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
 
 @theme {
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
     --animate-spin-slow: spin-slow 2s linear infinite;
     --animate-dot: dot 1.2s ease-in-out infinite;
 
