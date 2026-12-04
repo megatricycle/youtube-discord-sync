@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SyncOption } from '../../types';
 import { SOURCE_DESCRIPTORS } from '../utils/sources';
-import { DiscordYouTubeSyncPage } from './DiscordYouTubeSyncPage';
+import { DiscordSourceSyncPage } from './DiscordSourceSyncPage';
 import { SyncItem } from './SyncItem';
 import { SyncWithHeader } from './SyncWithHeader';
 
@@ -22,16 +22,21 @@ export function DiscordSyncSelector() {
         setSelectedOption(null);
     }
 
-    if (selectedOption === 'youtube') {
-        return <DiscordYouTubeSyncPage onBack={handlePageBack} />;
-    }
-
     if (selectedOption === 'timestamp') {
         // @TODO:
         return (
             <div>
                 <p>This feature is not yet implemented.</p>
             </div>
+        );
+    }
+
+    if (selectedOption) {
+        return (
+            <DiscordSourceSyncPage
+                source={selectedOption}
+                onBack={handlePageBack}
+            />
         );
     }
 

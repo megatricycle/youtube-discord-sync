@@ -92,6 +92,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                 // `element.className` is an SVGAnimatedString on SVG nodes,
                 // so read the attribute instead.
                 className: element.getAttribute('class') ?? '',
+                style: element.getAttribute('style') ?? '',
             })),
         });
         return true;

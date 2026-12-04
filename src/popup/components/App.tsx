@@ -4,6 +4,7 @@ import { getCurrentTab, getTabContext } from '../utils/chrome';
 import { Default } from './Default';
 import { Discord } from './Discord';
 import { Loading } from './Loading';
+import { Spwn } from './Spwn';
 import { YouTube } from './YouTube';
 
 function App() {
@@ -42,6 +43,10 @@ function App() {
 
     if (mode === 'youtube') {
         return <YouTube />;
+    }
+
+    if (mode === 'spwn') {
+        return <Spwn />;
     }
 
     if (mode === 'discord') {

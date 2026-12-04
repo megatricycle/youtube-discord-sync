@@ -15,7 +15,7 @@ export function Default() {
         >
             <p>
                 Welcome! To start, go to a Discord tab (or supported sites like
-                YouTube) and open this extension again.
+                YouTube or SPWN) and open this extension again.
             </p>
         </GenericMessagePage>
     );

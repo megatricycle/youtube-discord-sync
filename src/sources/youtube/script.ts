@@ -92,11 +92,11 @@ function run(): void {
     function report(timestamp: string | null): void {
         const report: YouTubeTabReport = {
             type: 'youtube',
-            url: location.href,
             status,
             error,
             metadata: serializeMetadata(metadata),
             offset,
+            itemKey: itemKey(),
         };
         const serialized = JSON.stringify(report);
 
@@ -309,6 +309,23 @@ run();
 /** The pages that can carry a finished livestream VOD. */
 function isWatchUrl(pathname: string): boolean {
     return pathname === '/watch' || pathname.startsWith('/live/');
+}
+
+/**
+ * The video a URL names, or `null` when it names none.
+ *
+ * Deliberately the video id and not the whole URL: YouTube rewrites its own
+ * query string on the same video (timestamps, playlists), and a sync must not
+ * be torn down by a cosmetic change.
+ */
+function itemKey(): string | null {
+    const liveMatch = location.pathname.match(/^\/live\/([^/]+)/);
+
+    if (liveMatch) {
+        return liveMatch[1] ?? null;
+    }
+
+    return new URLSearchParams(location.search).get('v');
 }
 
 function microformatSource(): string | null {

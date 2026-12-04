@@ -30,6 +30,7 @@ export default defineConfig({
             input: {
                 'background/script': 'background/script.ts',
                 'discord/script': 'discord/script.ts',
+                'spwn/script': 'sources/spwn/script.ts',
                 'youtube/script': 'sources/youtube/script.ts',
                 popup: 'popup/index.html',
             },

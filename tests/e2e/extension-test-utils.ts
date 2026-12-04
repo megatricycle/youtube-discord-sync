@@ -47,8 +47,8 @@ type ExtensionChromeApi = {
         executeScript(options: {
             target: { tabId: number };
             world: 'ISOLATED';
-            func: (durationSeconds: number) => void;
-            args: number[];
+            func: (durationSeconds: number, selector: string) => void;
+            args: [number, string];
         }): Promise<unknown[]>;
     };
 };
@@ -73,6 +73,8 @@ type PopupElementSnapshot = {
     value: string | null;
     disabled: boolean;
     className: string;
+    /** The `style` attribute, e.g. the applied background image. */
+    style: string;
 };
 
 type PopupBridgeRequest = {
@@ -94,6 +96,7 @@ type PopupLocator = {
     textContent(): Promise<string>;
     isDisabled(): Promise<boolean>;
     className(): Promise<string>;
+    style(): Promise<string>;
     count(): Promise<number>;
     click(): Promise<void>;
     fill(value: string): Promise<void>;
@@ -127,6 +130,7 @@ export const youtubeMalformedFixture = readFixture(
     'youtube_malformed_metadata.html',
 );
 export const youtubePremiereFixture = readFixture('youtube_premiere.html');
+export const spwnStreamingFixture = readFixture('spwn_streaming.html');
 export const discordFixture = readFixture('discord_channel.html');
 export const discordInvalidPageFixture = readFixture(
     'discord_invalid_page.html',
@@ -271,6 +275,104 @@ export async function createYouTubePage(
     return page;
 }
 
+export type SpwnFixtureDocument = {
+    name: string;
+    fields: Record<string, Record<string, unknown>>;
+};
+
+export type SpwnFixtureDocuments = {
+    event: SpwnFixtureDocument;
+    /**
+     * Either the single video document, or one document per `vid` so a test can
+     * simulate a SPWN camera-angle switch.
+     */
+    video: SpwnFixtureDocument | Record<string, SpwnFixtureDocument>;
+};
+
+export const defaultSpwnDocuments: {
+    event: SpwnFixtureDocument;
+    video: SpwnFixtureDocument;
+} = {
+    event: {
+        name: 'projects/spwn-balus/databases/(default)/documents/events/evt_fixture',
+        fields: {
+            title: { stringValue: 'Fixture SPWN event' },
+            defaultImg: {
+                stringValue: 'https://example.test/spwn-thumbnail.jpg',
+            },
+        },
+    },
+    video: {
+        name: 'projects/spwn-balus/databases/(default)/documents/streaming/evt_fixture/videos/vid_fixture',
+        fields: {
+            name: { stringValue: 'Main broadcast Footage' },
+            startAt: { timestampValue: '2023-12-31T23:59:57.000Z' },
+            chatDatetime: { timestampValue: '2023-12-31T23:59:57.000Z' },
+            endAt: { timestampValue: '2024-01-01T00:59:57.000Z' },
+            duration: { integerValue: '3600' },
+            videoGroupRef: {
+                referenceValue:
+                    'projects/spwn-balus/databases/(default)/documents/streaming/evt_fixture/videoGroups/group_fixture',
+            },
+            hasVOD: { booleanValue: true },
+            isOpen: { booleanValue: true },
+        },
+    },
+};
+
+/**
+ * Opens a real SPWN tab and serves a fixture at a real `spwn.jp` URL. The
+ * content script reads two public Firestore documents; both are fulfilled here
+ * so the test never touches the network.
+ */
+export async function createSpwnPage(
+    fixture: string,
+    url = 'https://spwn.jp/events/evt_fixture/streaming?vid=vid_fixture',
+    documents: SpwnFixtureDocuments = defaultSpwnDocuments,
+): Promise<Page> {
+    const page = await getContext().newPage();
+
+    await page.route('https://spwn.jp/**', (route) =>
+        route.fulfill({ status: 200, contentType: 'text/html', body: fixture }),
+    );
+    await page.route('https://www.spwn.jp/**', (route) =>
+        route.fulfill({ status: 200, contentType: 'text/html', body: fixture }),
+    );
+    await page.route('https://firestore.googleapis.com/**', (route) => {
+        const { pathname } = new URL(route.request().url());
+
+        if (pathname.includes('/documents/events/')) {
+            return route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify(documents.event),
+            });
+        }
+
+        const { video } = documents;
+        const vid = pathname.split('/').pop() ?? '';
+        const document = 'fields' in video ? video : (video[vid] ?? null);
+
+        if (!document) {
+            return route.fulfill({
+                status: 403,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    error: { code: 403, status: 'PERMISSION_DENIED' },
+                }),
+            });
+        }
+
+        return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(document),
+        });
+    });
+    await page.goto(url);
+    return page;
+}
+
 /** Opens a non-YouTube/non-Discord page for the popup's fallback mode. */
 export async function createRandomWebpagePage(): Promise<Page> {
     const page = await getContext().newPage();
@@ -288,17 +390,18 @@ export async function createRandomWebpagePage(): Promise<Page> {
 /**
  * Waits until the background registry knows about a page's content script.
  *
- * Content scripts now register themselves instead of answering a probe, so the
- * `probe` argument selects which registration to wait for: `fetch_info` for a
- * YouTube tab, `get_tab_information` for a Discord tab.
+ * Content scripts register themselves instead of answering a probe, so the
+ * `probe` argument selects which registration to wait for: either source probe
+ * (`fetch_info`, `fetch_spwn_info`) for a source tab, `get_tab_information`
+ * for a Discord tab.
  */
 export async function waitForContentScript(
     serviceWorker: Worker,
     page: Page,
-    probe: 'fetch_info' | 'get_tab_information',
+    probe: 'fetch_info' | 'fetch_spwn_info' | 'get_tab_information',
 ): Promise<void> {
     const tabId = await getTabId(serviceWorker, page.url());
-    const kind = probe === 'fetch_info' ? 'youtube' : 'discord';
+    const kind = probe === 'get_tab_information' ? 'discord' : 'youtube';
 
     await expect
         .poll(() => isTabRegistered(serviceWorker, tabId, kind), {
@@ -378,7 +481,7 @@ async function readPlaybackTimestamp(
 }
 
 /**
- * Reads the timestamp the background cached for a YouTube tab, which is the
+ * Reads the timestamp the background cached for a source tab, which is the
  * same value the app displays.
  */
 export async function getYoutubeTimestamp(
@@ -389,11 +492,14 @@ export async function getYoutubeTimestamp(
     const timestamp = await readPlaybackTimestamp(serviceWorker, tabId);
 
     if (!timestamp) {
-        throw new Error('YouTube fixture did not produce a timestamp');
+        throw new Error('Source fixture did not produce a timestamp');
     }
 
     return timestamp;
 }
+
+/** Source-agnostic alias for `getYoutubeTimestamp`. */
+export const getSourceTimestamp = getYoutubeTimestamp;
 
 /**
  * Advances the fixture video by one second and dispatches a real
@@ -401,12 +507,15 @@ export async function getYoutubeTimestamp(
  * playback. Resolves only once the background has cached the new timestamp, so
  * a following read cannot race the report.
  */
-export async function dispatchTimeUpdate(youtubePage: Page): Promise<void> {
+export async function dispatchTimeUpdate(
+    page: Page,
+    selector = '.video-stream',
+): Promise<void> {
     const serviceWorker = getActiveServiceWorker();
-    const tabId = await getTabId(serviceWorker, youtubePage.url());
+    const tabId = await getTabId(serviceWorker, page.url());
     const previousTimestamp = await readPlaybackTimestamp(serviceWorker, tabId);
 
-    await youtubePage.locator('.video-stream').evaluate((element) => {
+    await page.locator(selector).evaluate((element) => {
         const video = element as HTMLVideoElement;
         video.currentTime += 1;
         video.dispatchEvent(new Event('timeupdate'));
@@ -427,20 +536,21 @@ export async function dispatchTimeUpdate(youtubePage: Page): Promise<void> {
  */
 export async function setVideoDuration(
     serviceWorker: Worker,
-    youtubePage: Page,
+    page: Page,
     durationSeconds: number,
+    selector = '.video-stream',
 ): Promise<void> {
-    const tabId = await getTabId(serviceWorker, youtubePage.url());
+    const tabId = await getTabId(serviceWorker, page.url());
     await serviceWorker.evaluate(
-        async ({ tabId, durationSeconds }) => {
+        async ({ tabId, durationSeconds, selector }) => {
             const extensionChrome = globalThis as typeof globalThis & {
                 chrome: ExtensionChromeApi;
             };
             await extensionChrome.chrome.scripting.executeScript({
                 target: { tabId },
                 world: 'ISOLATED',
-                func: (duration) => {
-                    const video = document.querySelector('video');
+                func: (duration: number, videoSelector: string) => {
+                    const video = document.querySelector(videoSelector);
                     if (!video) {
                         return;
                     }
@@ -449,10 +559,10 @@ export async function setVideoDuration(
                         value: duration,
                     });
                 },
-                args: [durationSeconds],
+                args: [durationSeconds, selector],
             });
         },
-        { tabId, durationSeconds },
+        { tabId, durationSeconds, selector },
     );
 }
 
@@ -703,6 +813,13 @@ function createPopupPage(serviceWorker: Worker): PopupPage {
                     throw new Error('Native popup element not found');
                 }
                 return element.className;
+            },
+            async style() {
+                const [element] = await getElements();
+                if (!element) {
+                    throw new Error('Native popup element not found');
+                }
+                return element.style;
             },
             async count() {
                 return (await getElements()).length;

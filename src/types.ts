@@ -1,12 +1,23 @@
-export type YouTubeMetadata = {
+/**
+ * The fields every source shares. Source-specific metadata extends this.
+ */
+export type SourceMetadataBase = {
     id: string;
     title: string;
+    startDateTime: Date;
+    endDateTime: Date;
+};
+
+export type YouTubeMetadata = SourceMetadataBase & {
     thumbnail: string | null;
     channelTitle: string;
     isLivestream: boolean;
-    startDateTime: Date;
-    endDateTime: Date;
     isPremiere: boolean;
+};
+
+export type SpwnMetadata = SourceMetadataBase & {
+    thumbnail: string | null;
+    isLivestream: boolean;
 };
 
 /**
@@ -14,20 +25,24 @@ export type YouTubeMetadata = {
  * serializes values as JSON, so `Date` fields have to cross that boundary as
  * ISO strings.
  */
-export type SerializedYouTubeMetadata = Omit<
-    YouTubeMetadata,
+export type SerializedMetadata<T extends SourceMetadataBase> = Omit<
+    T,
     'startDateTime' | 'endDateTime'
 > & {
     startDateTime: string;
     endDateTime: string;
 };
 
+export type SerializedYouTubeMetadata = SerializedMetadata<YouTubeMetadata>;
+
+export type SerializedSpwnMetadata = SerializedMetadata<SpwnMetadata>;
+
 /**
  * Where a timestamp comes from. Discord is always the target, never a source.
  * Adding a member here deliberately breaks the source tables that have to be
  * filled in for every source.
  */
-export type SourceId = 'youtube';
+export type SourceId = 'youtube' | 'spwn';
 
 /**
  * Playback-shift options. Every source uses both: `offset` shifts its timeline
@@ -66,22 +81,34 @@ export type SourceTabStatus = TabStatus | 'pending';
  */
 export type SourceTabReportBase = {
     type: SourceId;
-    url: string;
+    /**
+     * The identity of the syncable item behind the report, and the only thing
+     * the registry compares to decide whether a tab moved on to another item.
+     *
+     * `null` means the item is not known yet, which never counts as a change so
+     * a bootstrap report cannot tear an existing sync down. A string is used
+     * directly; a source whose URL names its item derives the string from it
+     * (YouTube), while a source whose item survives URL changes derives it from
+     * its payload (SPWN camera angles).
+     */
+    itemKey: string | null;
     status: SourceTabStatus;
     error: string | null;
     offset: number;
 };
 
-/** What a YouTube tab tells the background about itself. */
 export type YouTubeTabReport = SourceTabReportBase & {
     type: 'youtube';
     metadata: SerializedYouTubeMetadata | null;
 };
 
-/** Grows into a union once a second source is added. */
-export type SourceTabReport = YouTubeTabReport;
+export type SpwnTabReport = SourceTabReportBase & {
+    type: 'spwn';
+    metadata: SerializedSpwnMetadata | null;
+};
 
-/** What a Discord tab tells the background about itself. */
+export type SourceTabReport = YouTubeTabReport | SpwnTabReport;
+
 export type DiscordTabReport = {
     url: string;
     status: TabStatus;
@@ -91,17 +118,26 @@ export type DiscordTabReport = {
 };
 
 /**
- * The content script owns `offset` because it needs it to compute timestamps.
- * The background owns `isPaused` because it decides whether to fan a timestamp
- * out to Discord.
+ * The live registry entry for a source tab.
+ *
+ * `isPaused` is owned by the background because it decides whether to fan a
+ * timestamp out to Discord; the content script owns `offset` and reports it.
+ *
+ * `url` is the tab's URL as Chrome reports it, not as the content script does.
+ * It is kept only so navigation handling can tell a same-document URL change
+ * from a real navigation; identity is `itemKey`.
  */
-export type YouTubeTabEntry = YouTubeTabReport & {
+export type SourceTabEntryBase = {
     tabId: number;
     isPaused: boolean;
+    url: string;
 };
 
-/** Grows into a union once a second source is added. */
-export type SourceTabEntry = YouTubeTabEntry;
+export type YouTubeTabEntry = YouTubeTabReport & SourceTabEntryBase;
+
+export type SpwnTabEntry = SpwnTabReport & SourceTabEntryBase;
+
+export type SourceTabEntry = YouTubeTabEntry | SpwnTabEntry;
 
 export type DiscordTabEntry = DiscordTabReport & {
     type: 'discord';
@@ -110,7 +146,7 @@ export type DiscordTabEntry = DiscordTabReport & {
 
 export type TabEntry = SourceTabEntry | DiscordTabEntry;
 
-/** YouTube tab id -> Discord tab ids it is currently scrolling. */
+/** Source tab id -> Discord tab ids it is currently scrolling. */
 export type SyncSessions = Record<string, number[]>;
 
 /** The slice of registry state that survives a service worker restart. */
@@ -155,17 +191,25 @@ export type DiscordContentMessage = {
 
 export type TabContext = { type: SourceId | 'discord' | 'other' };
 
-export type YouTubeTabInformation = {
+export type SourceTabInformationBase = {
     id: number;
     status: SourceTabStatus;
     error: string | null;
-    metadata: SerializedYouTubeMetadata | null;
     syncingDiscordTabIds: number[];
     options: SyncOptions;
 };
 
-/** Grows into a union once a second source is added. */
-export type SourceTabInformation = YouTubeTabInformation;
+export type YouTubeTabInformation = SourceTabInformationBase & {
+    type: 'youtube';
+    metadata: SerializedYouTubeMetadata | null;
+};
+
+export type SpwnTabInformation = SourceTabInformationBase & {
+    type: 'spwn';
+    metadata: SerializedSpwnMetadata | null;
+};
+
+export type SourceTabInformation = YouTubeTabInformation | SpwnTabInformation;
 
 export type YouTubeTabInformationValid = Omit<
     YouTubeTabInformation,
@@ -174,12 +218,28 @@ export type YouTubeTabInformationValid = Omit<
     metadata: SerializedYouTubeMetadata;
 };
 
+export type SpwnTabInformationValid = Omit<SpwnTabInformation, 'metadata'> & {
+    metadata: SerializedSpwnMetadata;
+};
+
+export type SourceTabInformationValid =
+    | YouTubeTabInformationValid
+    | SpwnTabInformationValid;
+
 export type YouTubeTabInformationInvalid = Omit<
     YouTubeTabInformation,
     'metadata'
 > & {
     metadata: null;
 };
+
+export type SpwnTabInformationInvalid = Omit<SpwnTabInformation, 'metadata'> & {
+    metadata: null;
+};
+
+export type SourceTabInformationInvalid =
+    | YouTubeTabInformationInvalid
+    | SpwnTabInformationInvalid;
 
 export type DiscordTab = {
     id: number;
@@ -210,8 +270,12 @@ export type DiscordYouTubeSync = {
     tabInformation: YouTubeTabInformationValid;
 };
 
-/** Grows into a union once a second source is added. */
-export type DiscordSourceSync = DiscordYouTubeSync;
+export type DiscordSpwnSync = {
+    type: 'spwn';
+    tabInformation: SpwnTabInformationValid;
+};
+
+export type DiscordSourceSync = DiscordYouTubeSync | DiscordSpwnSync;
 
 export type DiscordTabInformation = {
     id: number;

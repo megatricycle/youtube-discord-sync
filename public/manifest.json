@@ -6,12 +6,21 @@
     "action": {
         "default_popup": "popup/index.html"
     },
-    "host_permissions": ["https://www.youtube.com/*", "https://discord.com/*"],
+    "host_permissions": [
+        "https://www.youtube.com/*",
+        "https://spwn.jp/*",
+        "https://www.spwn.jp/*",
+        "https://discord.com/*"
+    ],
     "permissions": ["storage"],
     "content_scripts": [
         {
             "js": ["youtube/script.js"],
             "matches": ["https://www.youtube.com/*"]
+        },
+        {
+            "js": ["spwn/script.js"],
+            "matches": ["https://spwn.jp/*", "https://www.spwn.jp/*"]
         },
         {
             "js": ["discord/script.js"],

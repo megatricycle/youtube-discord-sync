@@ -4,14 +4,18 @@ import {
     createDiscordChannelPage,
     createDiscordInvalidPage,
     createRandomWebpagePage,
+    createSpwnPage,
     createTestExtension,
     createYouTubePage,
+    defaultSpwnDocuments,
     dispatchTimeUpdate,
     expectLatestChatVisibility,
+    getSourceTimestamp,
     getYoutubeTimestamp,
     launchExtension,
     openPopup,
     setVideoDuration,
+    spwnStreamingFixture,
     waitForContentScript,
     youtubeFinishedFixture,
     youtubeHomepageFixture,
@@ -95,6 +99,184 @@ test('syncs a finished livestream to a Discord channel and shows sync informatio
 
     // discord should have auto scrolled to the latest chat per timestamp
     await expectLatestChatVisibility(discordPage, eventTimestamp, true);
+});
+
+test('keeps syncing when a YouTube URL only gains a query parameter', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    const youtubePage = await createYouTubePage(youtubeFinishedFixture);
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+    await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
+
+    await youtubePage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup
+        .getByText('Fixture finished livestream')
+        .waitFor({ state: 'visible' });
+    const syncButton = popup.getByRole('button', {
+        name: new RegExp(CHANNELS[0], 'i'),
+    });
+    await syncButton.click();
+    await expect
+        .poll(() => syncButton.textContent(), { timeout: 5_000 })
+        .toContain('Syncing');
+
+    // YouTube rewrites its own query string on the same video; the identity is
+    // the video id, so this must not count as a different video.
+    await youtubePage.evaluate(() => {
+        history.pushState({}, '', '?v=fixture-video&t=30s');
+    });
+
+    await expect
+        .poll(() => syncButton.textContent(), { timeout: 10_000 })
+        .toContain('Syncing');
+
+    await dispatchTimeUpdate(youtubePage);
+    const eventTimestamp = await getYoutubeTimestamp(
+        serviceWorker,
+        youtubePage,
+    );
+
+    await expectLatestChatVisibility(discordPage, eventTimestamp, true);
+});
+
+test('syncs a SPWN archive to a Discord channel', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    const spwnPage = await createSpwnPage(spwnStreamingFixture);
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+    await waitForContentScript(serviceWorker, spwnPage, 'fetch_spwn_info');
+
+    // the SPWN tab information should be displayed
+    await spwnPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup.getByText('Fixture SPWN event').waitFor({ state: 'visible' });
+
+    // the event banner is used when the per-video thumbnail is empty
+    await expect
+        .poll(() => popup.locator('[data-sync-card]').style())
+        .toContain('https://example.test/spwn-thumbnail.jpg');
+
+    // sync a discord tab
+    const syncButton = popup.getByRole('button', {
+        name: new RegExp(CHANNELS[0], 'i'),
+    });
+    await syncButton.click();
+
+    // there should be a indicator that syncing has started
+    await expect
+        .poll(() => syncButton.textContent(), { timeout: 5_000 })
+        .toContain('Syncing');
+
+    // timestamp should update in the UI if an timeupdate event is dispatched
+    await dispatchTimeUpdate(spwnPage, '.vjs-tech');
+    const eventTimestamp = await getSourceTimestamp(serviceWorker, spwnPage);
+
+    expect(eventTimestamp).toBe('2024-01-01T00:00:01.000Z');
+
+    // discord should have auto scrolled to the latest chat per timestamp
+    await expectLatestChatVisibility(discordPage, eventTimestamp, true);
+});
+
+test('keeps syncing when the SPWN camera angle changes', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    // Two angles of the same broadcast: different videos, same video group.
+    const angleVideo = (vid: string, name: string) => ({
+        name: `projects/spwn-balus/databases/(default)/documents/streaming/evt_fixture/videos/${vid}`,
+        fields: {
+            ...defaultSpwnDocuments.video.fields,
+            name: { stringValue: name },
+        },
+    });
+    const spwnPage = await createSpwnPage(
+        spwnStreamingFixture,
+        'https://spwn.jp/events/evt_fixture/streaming?vid=vid_main',
+        {
+            event: defaultSpwnDocuments.event,
+            video: {
+                vid_main: angleVideo('vid_main', 'Main broadcast Footage'),
+                vid_angle: angleVideo('vid_angle', 'holoFocus'),
+            },
+        },
+    );
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+    await waitForContentScript(serviceWorker, spwnPage, 'fetch_spwn_info');
+
+    await spwnPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup.getByText('Fixture SPWN event').waitFor({ state: 'visible' });
+    const syncButton = popup.getByRole('button', {
+        name: new RegExp(CHANNELS[0], 'i'),
+    });
+    await syncButton.click();
+    await expect
+        .poll(() => syncButton.textContent(), { timeout: 5_000 })
+        .toContain('Syncing');
+
+    // switch camera angle the way SPWN does: pushState with a new `vid`
+    await spwnPage.evaluate(() => {
+        history.pushState({}, '', '?vid=vid_angle');
+    });
+
+    // the sync must survive, and the angle must become the active source
+    await expect
+        .poll(() => syncButton.textContent(), { timeout: 10_000 })
+        .toContain('Syncing');
+
+    await dispatchTimeUpdate(spwnPage, '.vjs-tech');
+    const eventTimestamp = await getSourceTimestamp(serviceWorker, spwnPage);
+    await expectLatestChatVisibility(discordPage, eventTimestamp, true);
+});
+
+test('treats a live SPWN stream as not syncable', async () => {
+    const serviceWorker = await launchExtension();
+    const spwnPage = await createSpwnPage(
+        spwnStreamingFixture,
+        'https://spwn.jp/events/evt_fixture/streaming?vid=vid_live',
+        {
+            event: defaultSpwnDocuments.event,
+            video: {
+                ...defaultSpwnDocuments.video,
+                fields: {
+                    ...defaultSpwnDocuments.video.fields,
+                    duration: { integerValue: '0' },
+                },
+            },
+        },
+    );
+    await waitForContentScript(serviceWorker, spwnPage, 'fetch_spwn_info');
+
+    // a live stream has no archive to replay, so the popup shows guidance
+    await spwnPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup
+        .getByText('To start, go to a SPWN archive stream to start syncing.')
+        .waitFor({ state: 'visible' });
 });
 
 test('syncs two of three Discord channels and scrolls only those channels', async () => {

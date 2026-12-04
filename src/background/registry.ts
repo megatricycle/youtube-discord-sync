@@ -20,13 +20,13 @@ import type {
     RegistryState,
     SourceTabEntry,
     SourceTabInformation,
+    SourceTabInformationValid,
     SourceTabReport,
     SyncOptions,
     TabEntry,
     TabStatus,
-    YouTubeTabInformationValid,
 } from '../types';
-import { isSourceId, sourceTabKey } from './sources';
+import { isSourceId } from './sources';
 
 const REGISTRY_KEY = 'tabRegistry';
 
@@ -87,7 +87,8 @@ function isTabEntry(value: unknown): value is TabEntry {
             // pass `metadata !== null` in the popup and render undefined.
             (value.metadata === null || isRecord(value.metadata)) &&
             typeof value.offset === 'number' &&
-            typeof value.isPaused === 'boolean'
+            typeof value.isPaused === 'boolean' &&
+            isNullableString(value.itemKey)
         );
     }
 
@@ -267,18 +268,21 @@ export async function recordSourceTab(
     tabId: number,
     report: SourceTabReport,
     timestamp: string | null,
+    tabUrl: string | undefined,
 ): Promise<void> {
     await mutate(() => {
         const existing = sourceEntry(tabId);
         const wasActive = existing?.status === 'active';
-        const previousKey =
-            existing === null ? null : sourceTabKey(existing.url);
-        const nextKey = sourceTabKey(report.url);
+        const previousKey = existing === null ? null : existing.itemKey;
+        const nextKey = report.itemKey;
 
         state.tabs[String(tabId)] = {
             ...report,
             tabId,
             isPaused: existing?.isPaused ?? false,
+            // Prefer the URL Chrome reports over the entry's last one; fall
+            // back to it when the message carries none.
+            url: tabUrl ?? existing?.url ?? '',
         };
 
         latestTimestamps.set(tabId, timestamp);
@@ -291,9 +295,10 @@ export async function recordSourceTab(
             wasActive &&
             (report.status === 'invalid' || report.status === 'error');
 
-        // A tab can also move to another video without ever leaving `active`,
-        // and a `pending` report carries no metadata to compare, so identity
-        // comes from the URL. Two reports that name no item are not a change.
+        // A tab can also move to another video without ever leaving `active`.
+        // Identity comes from the report's `itemKey` when it has one (SPWN) or
+        // from the URL otherwise (YouTube). Two reports that name no item are
+        // not a change.
         const changedVideo =
             previousKey !== null && nextKey !== null && previousKey !== nextKey;
 
@@ -351,6 +356,60 @@ export async function unregisterTab(tabId: number): Promise<void> {
         dropSyncSessions(tabId);
         removeDiscordTabFromSessions(tabId);
     });
+}
+
+/** Same origin and pathname; the query string may differ. */
+function isSameDocument(a: string, b: string): boolean {
+    try {
+        const first = new URL(a);
+        const second = new URL(b);
+
+        return (
+            first.origin === second.origin && first.pathname === second.pathname
+        );
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Handles Chromium's `loading` update for a tab.
+ *
+ * A `pushState` shows up as a navigation too, yet the document - and its
+ * content script - survive it. The entry is therefore kept when the item is
+ * known and only the URL's query changed; the next report decides identity
+ * through `itemKey`. Dropping the entry here is what tore a sync down on a SPWN
+ * camera-angle switch, where only the `vid` query changes and the broadcast
+ * stays the same.
+ */
+export async function unregisterTabForNavigation(
+    tabId: number,
+    nextUrl: string | undefined,
+): Promise<void> {
+    await ready;
+
+    const entry = state.tabs[String(tabId)];
+
+    // Keep the entry - and therefore any sync session - only when all of these
+    // hold, otherwise fall through to a normal unregister:
+    // - Chrome reported the new URL, so there is something to compare;
+    // - the tab is registered, i.e. there is an entry to protect;
+    // - it is a source tab: a Discord tab's identity is its channel, and its
+    //   own report is what tears a session down;
+    // - the item is known, because an unknown one cannot be compared and a
+    //   report that names no item is not evidence of a move;
+    // - only the query changed, which is what a `pushState` looks like.
+    if (
+        nextUrl !== undefined &&
+        entry !== undefined &&
+        entry.type !== 'discord' &&
+        entry.itemKey !== null &&
+        isSameDocument(entry.url, nextUrl)
+    ) {
+        return;
+    }
+
+    await unregisterTab(tabId);
 }
 
 export async function startSync(
@@ -446,7 +505,7 @@ export async function updateOptions(
 
 function hasMetadata(
     tabInformation: SourceTabInformation,
-): tabInformation is YouTubeTabInformationValid {
+): tabInformation is SourceTabInformationValid {
     return tabInformation.metadata !== null;
 }
 
@@ -461,14 +520,19 @@ export async function getSourceTabInformation(
         return null;
     }
 
-    return {
+    const common = {
         id: tabId,
         status: entry.status,
         error: entry.error,
-        metadata: entry.metadata,
         syncingDiscordTabIds: [...(state.syncSessions[String(tabId)] ?? [])],
         options: { offset: entry.offset, isPaused: entry.isPaused },
     };
+
+    if (entry.type === 'youtube') {
+        return { ...common, type: 'youtube', metadata: entry.metadata };
+    }
+
+    return { ...common, type: 'spwn', metadata: entry.metadata };
 }
 
 export async function getDiscordTabs(): Promise<DiscordTab[]> {
@@ -509,9 +573,16 @@ export async function getDiscordTabInformation(
         return { id: tabId, currentSync: null };
     }
 
+    if (tabInformation.type === 'youtube') {
+        return {
+            id: tabId,
+            currentSync: { type: 'youtube', tabInformation },
+        };
+    }
+
     return {
         id: tabId,
-        currentSync: { type: source.type, tabInformation },
+        currentSync: { type: 'spwn', tabInformation },
     };
 }
 

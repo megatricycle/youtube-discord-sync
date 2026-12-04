@@ -6,8 +6,6 @@ import type {
     SourceTabInformation,
     SyncOptions,
     TabContext,
-    YouTubeTabInformationInvalid,
-    YouTubeTabInformationValid,
 } from '../../types';
 
 export async function getCurrentTab() {
@@ -42,7 +40,7 @@ export async function getTabContext(
  */
 export async function getSourceTabInformation(
     tabId: NonNullable<chrome.tabs.Tab['id']>,
-): Promise<YouTubeTabInformationValid | YouTubeTabInformationInvalid> {
+): Promise<SourceTabInformation> {
     const tabInformation = await sendRequest<SourceTabInformation>({
         type: 'get_source_tab_information',
         tabId,

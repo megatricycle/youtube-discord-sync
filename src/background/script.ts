@@ -22,6 +22,7 @@ import {
     startSync,
     stopSync,
     unregisterTab,
+    unregisterTabForNavigation,
     updateOptions,
 } from './registry';
 import { findSourceForHostname, isSourceId } from './sources';
@@ -47,10 +48,10 @@ function isSourceTabReport(value: unknown): value is SourceTabReport {
     return (
         isRecord(value) &&
         isSourceId(value.type) &&
-        typeof value.url === 'string' &&
         isSourceTabStatus(value.status) &&
         isNullableString(value.error) &&
         typeof value.offset === 'number' &&
+        isNullableString(value.itemKey) &&
         (value.metadata === null || isRecord(value.metadata))
     );
 }
@@ -182,7 +183,12 @@ async function handleContentMessage(
 
     switch (request.type) {
         case 'update_source_tab':
-            await recordSourceTab(tabId, request.report, request.timestamp);
+            await recordSourceTab(
+                tabId,
+                request.report,
+                request.timestamp,
+                sender.tab?.url,
+            );
             return;
         case 'update_discord_tab':
             await recordDiscordTab(tabId, request.report);
@@ -292,7 +298,7 @@ function run() {
 
     chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
         if (changeInfo.status === 'loading') {
-            void unregisterTab(tabId);
+            void unregisterTabForNavigation(tabId, changeInfo.url);
         }
     });
 }
