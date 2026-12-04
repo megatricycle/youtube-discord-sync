@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { DiscordTabInformation } from '../../types';
 import { getCurrentTab, getDiscordTabInformation } from '../utils/chrome';
-import { SOURCE_DESCRIPTORS } from '../utils/sources';
+import { DiscordCopySearchButton } from './DiscordCopySearchButton';
 import { DiscordSyncSelector } from './DiscordSyncSelector';
 import { ErrorPage } from './ErrorPage';
 import { Loading } from './Loading';
@@ -33,7 +33,7 @@ export function Discord() {
     }
 
     if (tabInformation.currentSync) {
-        const { type, tabInformation: sourceInformation } =
+        const { tabInformation: sourceInformation } =
             tabInformation.currentSync;
 
         return (
@@ -44,10 +44,12 @@ export function Discord() {
                     options={sourceInformation.options}
                 />
                 <hr className="mb-4" />
-                <p className="text-center text-xs">
-                    To change settings or cancel sync, open this extension in
-                    the syncing {SOURCE_DESCRIPTORS[type].label} tab.
-                </p>
+                <div className="flex justify-end">
+                    <DiscordCopySearchButton
+                        tabId={sourceInformation.id}
+                        channelName={tabInformation.channelName}
+                    />
+                </div>
             </div>
         );
     }

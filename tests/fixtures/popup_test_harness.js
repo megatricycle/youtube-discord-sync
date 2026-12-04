@@ -93,6 +93,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                 // so read the attribute instead.
                 className: element.getAttribute('class') ?? '',
                 style: element.getAttribute('style') ?? '',
+                title: element.getAttribute('title') ?? '',
             })),
         });
         return true;

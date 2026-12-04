@@ -75,6 +75,8 @@ type PopupElementSnapshot = {
     className: string;
     /** The `style` attribute, e.g. the applied background image. */
     style: string;
+    /** The `title` attribute, e.g. the text a button copies. */
+    title: string;
 };
 
 type PopupBridgeRequest = {
@@ -97,6 +99,7 @@ type PopupLocator = {
     isDisabled(): Promise<boolean>;
     className(): Promise<string>;
     style(): Promise<string>;
+    title(): Promise<string>;
     count(): Promise<number>;
     click(): Promise<void>;
     fill(value: string): Promise<void>;
@@ -820,6 +823,13 @@ function createPopupPage(serviceWorker: Worker): PopupPage {
                     throw new Error('Native popup element not found');
                 }
                 return element.style;
+            },
+            async title() {
+                const [element] = await getElements();
+                if (!element) {
+                    throw new Error('Native popup element not found');
+                }
+                return element.title;
             },
             async count() {
                 return (await getElements()).length;

@@ -279,6 +279,7 @@ export type DiscordSourceSync = DiscordYouTubeSync | DiscordSpwnSync;
 
 export type DiscordTabInformation = {
     id: number;
+    channelName: string | null;
     currentSync: DiscordSourceSync | null;
 };
 

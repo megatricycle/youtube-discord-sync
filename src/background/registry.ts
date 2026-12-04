@@ -556,32 +556,37 @@ export async function getDiscordTabInformation(
 ): Promise<DiscordTabInformation | null> {
     await ready;
 
-    if (!discordEntry(tabId)) {
+    const discord = discordEntry(tabId);
+
+    if (!discord) {
         return null;
     }
 
+    const channelName = discord.channelName;
     const sourceTabId = findSourceTabIdForDiscordTab(tabId);
     const source = sourceTabId === null ? null : sourceEntry(sourceTabId);
 
     if (sourceTabId === null || !source) {
-        return { id: tabId, currentSync: null };
+        return { id: tabId, channelName, currentSync: null };
     }
 
     const tabInformation = await getSourceTabInformation(sourceTabId);
 
     if (!tabInformation || !hasMetadata(tabInformation)) {
-        return { id: tabId, currentSync: null };
+        return { id: tabId, channelName, currentSync: null };
     }
 
     if (tabInformation.type === 'youtube') {
         return {
             id: tabId,
+            channelName,
             currentSync: { type: 'youtube', tabInformation },
         };
     }
 
     return {
         id: tabId,
+        channelName,
         currentSync: { type: 'spwn', tabInformation },
     };
 }
