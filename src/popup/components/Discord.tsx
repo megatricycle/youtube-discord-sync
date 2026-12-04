@@ -102,8 +102,8 @@ export function Discord() {
                 metadata={sourceInformation.metadata}
                 options={sourceInformation.options}
             />
-            <hr className="mb-4" />
-            <div className="flex justify-between items-center">
+            <hr className="m-0" />
+            <div className="flex justify-between items-center p-4">
                 <Button
                     type="button"
                     className="flex shrink-0 items-center gap-x-1 text-xs"
