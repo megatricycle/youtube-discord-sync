@@ -4,6 +4,7 @@ import { SOURCE_DESCRIPTORS } from '../utils/sources';
 import { DiscordSourceSyncPage } from './DiscordSourceSyncPage';
 import { SyncItem } from './SyncItem';
 import { SyncWithHeader } from './SyncWithHeader';
+import { TitleBar } from './TitleBar';
 
 const sourceOptions = (
     Object.keys(SOURCE_DESCRIPTORS) as Array<keyof typeof SOURCE_DESCRIPTORS>
@@ -26,7 +27,8 @@ export function DiscordSyncSelector() {
         // @TODO:
         return (
             <div>
-                <p>This feature is not yet implemented.</p>
+                <TitleBar />
+                <p className="pt-4">This feature is not yet implemented.</p>
             </div>
         );
     }
@@ -42,21 +44,24 @@ export function DiscordSyncSelector() {
 
     return (
         <div>
-            <SyncWithHeader />
-            <ul className="grid grid-cols-3 gap-1 m-auto">
-                {sourceOptions.map((option) => (
-                    <li
-                        key={option.id}
-                        className="flex justify-center items-center"
-                    >
-                        <SyncItem
-                            icon={option.icon}
-                            label={option.label}
-                            onClick={() => handleOptionChange(option.id)}
-                        />
-                    </li>
-                ))}
-            </ul>
+            <TitleBar />
+            <div className="p-4">
+                <SyncWithHeader />
+                <ul className="grid grid-cols-3 gap-1 m-auto">
+                    {sourceOptions.map((option) => (
+                        <li
+                            key={option.id}
+                            className="flex justify-center items-center"
+                        >
+                            <SyncItem
+                                icon={option.icon}
+                                label={option.label}
+                                onClick={() => handleOptionChange(option.id)}
+                            />
+                        </li>
+                    ))}
+                </ul>
+            </div>
         </div>
     );
 }

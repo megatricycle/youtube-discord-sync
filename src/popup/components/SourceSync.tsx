@@ -51,7 +51,7 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
         <div>
             <div
                 data-sync-card
-                className="-mx-4 -mt-4 w-[calc(100%+2rem)] h-40 bg-gray-700 bg-cover bg-center relative mb-4"
+                className="w-full h-40 bg-gray-700 bg-cover bg-center relative p-4"
                 style={{
                     backgroundImage: metadata.thumbnail
                         ? `url(${metadata.thumbnail})`
@@ -91,7 +91,7 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
                     </div>
                 </div>
             </div>
-            <div className="mb-4">
+            <div className="p-4">
                 <div className="flex items-center">
                     <span className="mr-2">Offset:</span>
                     <input

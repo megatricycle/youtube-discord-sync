@@ -111,34 +111,36 @@ export function SourcePage({ source }: SourcePageProps) {
                 metadata={tabInformation.metadata}
                 options={tabInformation.options}
             />
-            <hr className="my-4" />
-            <SyncWithHeader />
-            <div className="font-bold flex flex-col space-y-1 -mx-4">
-                {discordTabs.length ? (
-                    discordTabs.map((discordTab) => (
-                        <DiscordItem
-                            key={discordTab.id}
-                            tab={discordTab}
-                            syncing={
-                                tabInformation.syncingDiscordTabIds.includes(
-                                    discordTab.id,
-                                ) && discordTab.status === 'active'
-                            }
-                            paused={tabInformation.options.isPaused}
-                            syncingElsewhere={
-                                discordTab.syncingSourceTabId !== null &&
-                                discordTab.syncingSourceTabId !==
-                                    tabInformation.id
-                            }
-                            onSync={() => handleSync(discordTab.id)}
-                            onUnsync={() => handleUnsync(discordTab.id)}
-                        />
-                    ))
-                ) : (
-                    <div className="pl-4 text-white/50">
-                        No Discord tabs open
-                    </div>
-                )}
+            <hr className="m-0" />
+            <div className="p-4">
+                <SyncWithHeader />
+                <div className="font-bold flex flex-col space-y-1 -mx-4">
+                    {discordTabs.length ? (
+                        discordTabs.map((discordTab) => (
+                            <DiscordItem
+                                key={discordTab.id}
+                                tab={discordTab}
+                                syncing={
+                                    tabInformation.syncingDiscordTabIds.includes(
+                                        discordTab.id,
+                                    ) && discordTab.status === 'active'
+                                }
+                                paused={tabInformation.options.isPaused}
+                                syncingElsewhere={
+                                    discordTab.syncingSourceTabId !== null &&
+                                    discordTab.syncingSourceTabId !==
+                                        tabInformation.id
+                                }
+                                onSync={() => handleSync(discordTab.id)}
+                                onUnsync={() => handleUnsync(discordTab.id)}
+                            />
+                        ))
+                    ) : (
+                        <div className="pl-4 text-white/50">
+                            No Discord tabs open
+                        </div>
+                    )}
+                </div>
             </div>
         </div>
     );
