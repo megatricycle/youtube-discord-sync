@@ -1,20 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-    DiscordTab,
-    SourceId,
-    SourceTabInformation,
-    SourceTabInformationValid,
-    SyncOptions,
-} from '../../types';
+import type { DiscordTab, SourceId, SourceTabInformation } from '../../types';
 import {
     getCurrentTab,
     getDiscordTabs,
     getSourceTabInformation,
     startSync,
     stopSync,
-    updateSyncOptions,
 } from '../utils/chrome';
 import { SOURCE_DESCRIPTORS } from '../utils/sources';
+import {
+    hasMetadata,
+    TAB_INFORMATION_REFETCH_MS,
+} from '../utils/tabInformation';
 import { DiscordItem } from './DiscordItem';
 import { ErrorPage } from './ErrorPage';
 import { GenericMessagePage } from './GenericMessagePage';
@@ -23,8 +20,6 @@ import { SourceSync } from './SourceSync';
 import { SyncWithHeader } from './SyncWithHeader';
 
 const RETRY = { retry: 15, retryDelay: 250 } as const;
-
-const TAB_INFORMATION_REFETCH_MS = 1000;
 
 type SourcePageProps = {
     source: SourceId;
@@ -68,14 +63,6 @@ export function SourcePage({ source }: SourcePageProps) {
         });
         queryClient.invalidateQueries({ queryKey: ['playbackTimestamp'] });
         queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
-    }
-
-    function handleOptionChange(options: Partial<SyncOptions>) {
-        if (!tabInformation) {
-            return;
-        }
-
-        void updateSyncOptions(tabInformation.id, options).then(refresh);
     }
 
     function handleSync(tabId: number) {
@@ -123,7 +110,6 @@ export function SourcePage({ source }: SourcePageProps) {
                 tabId={tabInformation.id}
                 metadata={tabInformation.metadata}
                 options={tabInformation.options}
-                onOptionChange={handleOptionChange}
             />
             <hr className="my-4" />
             <SyncWithHeader />
@@ -156,10 +142,4 @@ export function SourcePage({ source }: SourcePageProps) {
             </div>
         </div>
     );
-}
-
-function hasMetadata(
-    tabInformation: SourceTabInformation,
-): tabInformation is SourceTabInformationValid {
-    return tabInformation.metadata !== null;
 }

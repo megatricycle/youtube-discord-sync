@@ -1,30 +1,21 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FaPause, FaPlay } from 'react-icons/fa';
 import type { SourceMetadataBase, SyncOptions } from '../../types';
-import { getPlaybackTimestamp } from '../utils/chrome';
+import { getPlaybackTimestamp, updateSyncOptions } from '../utils/chrome';
 import { ClearButton } from './ClearButton';
 
 type SourceSyncProps = {
     tabId: number;
-    /**
-     * Only `title` is guaranteed. `thumbnail` and `channelTitle` are
-     * YouTube-only metadata, so a source that does not provide them renders
-     * the card without a background image or subtitle.
-     */
     metadata: Pick<SourceMetadataBase, 'title'> & {
         thumbnail?: string | null;
         channelTitle?: string | null;
     };
     options: SyncOptions;
-    onOptionChange?: (option: Partial<SyncOptions>) => void;
 };
 
-export function SourceSync({
-    tabId,
-    metadata,
-    options,
-    onOptionChange,
-}: SourceSyncProps) {
+export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
+    const queryClient = useQueryClient();
+
     // The background caches the timestamp reported by the content script, so
     // this is a registry read rather than a message to another tab.
     const { data: timestamp } = useQuery({
@@ -36,23 +27,25 @@ export function SourceSync({
 
     const currentTimestamp = timestamp ? new Date(timestamp) : null;
 
-    function handleTogglePause() {
-        if (!onOptionChange) {
-            return;
-        }
+    function handleOptionChange(option: Partial<SyncOptions>) {
+        void updateSyncOptions(tabId, option).then(() => {
+            // Prefix match: the Discord popup keys its equivalent query by
+            // source tab id, the source popup by source type.
+            queryClient.invalidateQueries({
+                queryKey: ['sourceTabInformation'],
+            });
+            queryClient.invalidateQueries({ queryKey: ['playbackTimestamp'] });
+            queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
+        });
+    }
 
-        onOptionChange({ isPaused: !options.isPaused });
+    function handleTogglePause() {
+        handleOptionChange({ isPaused: !options.isPaused });
     }
 
     function handleOffsetChange(offset: number) {
-        if (!onOptionChange) {
-            return;
-        }
-
-        onOptionChange({ offset });
+        handleOptionChange({ offset });
     }
-
-    const readonly = !onOptionChange;
 
     return (
         <div>
@@ -84,40 +77,32 @@ export function SourceSync({
                                 </div>
                             )}
                         </div>
-                        {!readonly && (
-                            <ClearButton
-                                className="text-xl"
-                                aria-label={
-                                    options.isPaused
-                                        ? 'Resume syncing'
-                                        : 'Pause syncing'
-                                }
-                                onClick={handleTogglePause}
-                            >
-                                {options.isPaused ? <FaPlay /> : <FaPause />}
-                            </ClearButton>
-                        )}
+                        <ClearButton
+                            className="text-xl"
+                            aria-label={
+                                options.isPaused
+                                    ? 'Resume syncing'
+                                    : 'Pause syncing'
+                            }
+                            onClick={handleTogglePause}
+                        >
+                            {options.isPaused ? <FaPlay /> : <FaPause />}
+                        </ClearButton>
                     </div>
                 </div>
             </div>
             <div className="mb-4">
                 <div className="flex items-center">
                     <span className="mr-2">Offset:</span>
-                    {readonly ? (
-                        <span>{options.offset} seconds</span>
-                    ) : (
-                        <>
-                            <input
-                                className="w-15 py-1 px-2 mr-2 bg-[rgba(0,0,0,0.3)]"
-                                type="number"
-                                value={options.offset}
-                                onChange={(e) =>
-                                    handleOffsetChange(parseInt(e.target.value))
-                                }
-                            />
-                            <span> seconds</span>
-                        </>
-                    )}
+                    <input
+                        className="w-15 py-1 px-2 mr-2 bg-[rgba(0,0,0,0.3)]"
+                        type="number"
+                        value={options.offset}
+                        onChange={(e) =>
+                            handleOffsetChange(parseInt(e.target.value))
+                        }
+                    />
+                    <span> seconds</span>
                 </div>
             </div>
         </div>

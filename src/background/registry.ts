@@ -20,7 +20,6 @@ import type {
     RegistryState,
     SourceTabEntry,
     SourceTabInformation,
-    SourceTabInformationValid,
     SourceTabReport,
     SyncOptions,
     TabEntry,
@@ -503,12 +502,6 @@ export async function updateOptions(
 /* Reads                                                                      */
 /* -------------------------------------------------------------------------- */
 
-function hasMetadata(
-    tabInformation: SourceTabInformation,
-): tabInformation is SourceTabInformationValid {
-    return tabInformation.metadata !== null;
-}
-
 export async function getSourceTabInformation(
     tabId: number,
 ): Promise<SourceTabInformation | null> {
@@ -562,32 +555,10 @@ export async function getDiscordTabInformation(
         return null;
     }
 
-    const channelName = discord.channelName;
-    const sourceTabId = findSourceTabIdForDiscordTab(tabId);
-    const source = sourceTabId === null ? null : sourceEntry(sourceTabId);
-
-    if (sourceTabId === null || !source) {
-        return { id: tabId, channelName, currentSync: null };
-    }
-
-    const tabInformation = await getSourceTabInformation(sourceTabId);
-
-    if (!tabInformation || !hasMetadata(tabInformation)) {
-        return { id: tabId, channelName, currentSync: null };
-    }
-
-    if (tabInformation.type === 'youtube') {
-        return {
-            id: tabId,
-            channelName,
-            currentSync: { type: 'youtube', tabInformation },
-        };
-    }
-
     return {
         id: tabId,
-        channelName,
-        currentSync: { type: 'spwn', tabInformation },
+        channelName: discord.channelName,
+        syncingSourceTabId: findSourceTabIdForDiscordTab(tabId),
     };
 }
 

@@ -265,22 +265,10 @@ export type DiscordTab = {
 
 export type SyncOption = SourceId | 'timestamp';
 
-export type DiscordYouTubeSync = {
-    type: 'youtube';
-    tabInformation: YouTubeTabInformationValid;
-};
-
-export type DiscordSpwnSync = {
-    type: 'spwn';
-    tabInformation: SpwnTabInformationValid;
-};
-
-export type DiscordSourceSync = DiscordYouTubeSync | DiscordSpwnSync;
-
 export type DiscordTabInformation = {
     id: number;
     channelName: string | null;
-    currentSync: DiscordSourceSync | null;
+    syncingSourceTabId: number | null;
 };
 
 export type PopupRequest =

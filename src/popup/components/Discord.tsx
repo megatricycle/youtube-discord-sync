@@ -1,6 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { DiscordTabInformation } from '../../types';
-import { getCurrentTab, getDiscordTabInformation } from '../utils/chrome';
+import type { DiscordTabInformation, SourceTabInformation } from '../../types';
+import {
+    getCurrentTab,
+    getDiscordTabInformation,
+    getSourceTabInformation,
+} from '../utils/chrome';
+import {
+    hasMetadata,
+    TAB_INFORMATION_REFETCH_MS,
+} from '../utils/tabInformation';
 import { DiscordCopySearchButton } from './DiscordCopySearchButton';
 import { DiscordSyncSelector } from './DiscordSyncSelector';
 import { ErrorPage } from './ErrorPage';
@@ -22,9 +30,26 @@ export function Discord() {
             return getDiscordTabInformation(currentTab.id!);
         },
         ...RETRY,
+        refetchInterval: (query) =>
+            query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
     });
 
-    if (tabInformationError) {
+    const syncingSourceTabId = tabInformation?.syncingSourceTabId ?? null;
+
+    const {
+        data: sourceInformation,
+        error: sourceInformationError,
+        isLoading: sourceInformationIsLoading,
+    } = useQuery<SourceTabInformation>({
+        queryKey: ['sourceTabInformation', syncingSourceTabId],
+        queryFn: () => getSourceTabInformation(syncingSourceTabId!),
+        enabled: syncingSourceTabId !== null,
+        ...RETRY,
+        refetchInterval: (query) =>
+            query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
+    });
+
+    if (tabInformationError || sourceInformationError) {
         return <ErrorPage />;
     }
 
@@ -32,27 +57,36 @@ export function Discord() {
         return <Loading />;
     }
 
-    if (tabInformation.currentSync) {
-        const { tabInformation: sourceInformation } =
-            tabInformation.currentSync;
-
-        return (
-            <div>
-                <SourceSync
-                    tabId={sourceInformation.id}
-                    metadata={sourceInformation.metadata}
-                    options={sourceInformation.options}
-                />
-                <hr className="mb-4" />
-                <div className="flex justify-end">
-                    <DiscordCopySearchButton
-                        tabId={sourceInformation.id}
-                        channelName={tabInformation.channelName}
-                    />
-                </div>
-            </div>
-        );
+    if (syncingSourceTabId === null) {
+        return <DiscordSyncSelector />;
     }
 
-    return <DiscordSyncSelector />;
+    if (
+        sourceInformationIsLoading ||
+        !sourceInformation ||
+        sourceInformation.status === 'pending'
+    ) {
+        return <Loading />;
+    }
+
+    if (!hasMetadata(sourceInformation)) {
+        return <DiscordSyncSelector />;
+    }
+
+    return (
+        <div>
+            <SourceSync
+                tabId={sourceInformation.id}
+                metadata={sourceInformation.metadata}
+                options={sourceInformation.options}
+            />
+            <hr className="mb-4" />
+            <div className="flex justify-end">
+                <DiscordCopySearchButton
+                    tabId={sourceInformation.id}
+                    channelName={tabInformation.channelName}
+                />
+            </div>
+        </div>
+    );
 }

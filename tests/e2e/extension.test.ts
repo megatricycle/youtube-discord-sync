@@ -829,7 +829,9 @@ test('changing the offset updates the displayed timestamp in both popups', async
 
     // verify Discord displays the updated offset and timestamp
     await discordPopup.getByText('Offset:').waitFor({ state: 'visible' });
-    await discordPopup.getByText('5 seconds').waitFor({ state: 'visible' });
+    await expect
+        .poll(() => discordPopup.getByRole('spinbutton').inputValue())
+        .toBe('5');
     await expect
         .poll(() => discordPopup.locator('div.text-xs').last().innerText())
         .not.toBe(originalTimestamp);

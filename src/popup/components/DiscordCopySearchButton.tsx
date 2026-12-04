@@ -44,8 +44,6 @@ export function DiscordCopySearchButton({
     const { data: timestamp } = useQuery({
         queryKey: ['playbackTimestamp', tabId],
         queryFn: () => getPlaybackTimestamp(tabId),
-        refetchInterval: 500,
-        retry: false,
     });
 
     const query =
