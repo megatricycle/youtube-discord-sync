@@ -58,6 +58,10 @@ function deriveIdentity(
     return { channelName, serverName: segments[2] ?? null };
 }
 
+/*
+    Important - when scrolling, dispatch a WheelEvent as well. Not doing so usually gets Discord's virtualized list to
+    not load succeeding messages
+*/
 function scrollToTimestamp(timestamp: string): void {
     const scroller = document.querySelector<HTMLElement>(
         "main div[class*='scroller']",
@@ -82,6 +86,16 @@ function scrollToTimestamp(timestamp: string): void {
     const closestTimeElement = chatElements[chatElements.length - 1];
 
     if (!closestTimeElement) {
+        scroller.dispatchEvent(
+            new WheelEvent('wheel', {
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+                deltaY: -scroller.clientHeight,
+                deltaMode: WheelEvent.DOM_DELTA_PIXEL,
+            }),
+        );
+
         scroller.scrollBy({
             behavior: 'instant',
             top: -scroller.clientHeight,
@@ -102,6 +116,16 @@ function scrollToTimestamp(timestamp: string): void {
         currentChatElement.getBoundingClientRect().top -
         currentChatElement.clientHeight;
     const y = -distance + 30;
+
+    scroller.dispatchEvent(
+        new WheelEvent('wheel', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            deltaY: y,
+            deltaMode: WheelEvent.DOM_DELTA_PIXEL,
+        }),
+    );
 
     scroller.scrollBy({ behavior: 'instant', top: y });
 }
