@@ -56,6 +56,8 @@ export function SourcePage({ source }: SourcePageProps) {
         queryKey: ['discordTabs'],
         queryFn: getDiscordTabs,
         ...RETRY,
+        refetchInterval: (query) =>
+            query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
     });
 
     function refresh() {
@@ -125,11 +127,12 @@ export function SourcePage({ source }: SourcePageProps) {
                 options={tabInformation.options}
             />
             <hr className="m-0" />
-            <div className="p-4 grow overflow-auto scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950 scrollbar-gutter-auto">
-                <Header>Sync with</Header>
-                <div className="font-bold flex flex-col space-y-1 -mx-4">
-                    {discordTabs.length ? (
-                        discordTabs.map((discordTab) => {
+
+            {discordTabs.length ? (
+                <div className="p-4 grow overflow-auto scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950 scrollbar-gutter-auto">
+                    <Header>Sync with</Header>
+                    <div className="font-bold flex flex-col space-y-1 -mx-4">
+                        {discordTabs.map((discordTab) => {
                             const syncing =
                                 tabInformation.syncingDiscordTabIds.includes(
                                     discordTab.id,
@@ -153,14 +156,14 @@ export function SourcePage({ source }: SourcePageProps) {
                                     onClick={() => toggleSync(discordTab.id)}
                                 />
                             );
-                        })
-                    ) : (
-                        <div className="pl-4 text-white/50">
-                            No Discord tabs open
-                        </div>
-                    )}
+                        })}
+                    </div>
                 </div>
-            </div>
+            ) : (
+                <GenericMessagePage showTitleBar={false}>
+                    To start, open a channel in a web Discord tab.
+                </GenericMessagePage>
+            )}
         </div>
     );
 }

@@ -34,6 +34,8 @@ const VOD_GUIDANCE =
     'To start, go to a YouTube livestream VOD or premiere to start syncing.';
 const NO_SOURCE_GUIDANCE =
     'To start, open a YouTube (or other supported sites) livestream VOD.';
+const NO_DISCORD_TABS_GUIDANCE =
+    'To start, open a channel in a web Discord tab.';
 
 /** The microformat of `youtube_finished_livestream.html`, for injecting late. */
 const FINISHED_LIVESTREAM_MICROFORMAT = JSON.stringify({
@@ -937,7 +939,9 @@ test('shows no Discord tabs when none are open', async () => {
     const popup = await openPopup(serviceWorker);
 
     // show the empty Discord-tab state
-    await popup.getByText('No Discord tabs open').waitFor({ state: 'visible' });
+    await popup.getByText(NO_DISCORD_TABS_GUIDANCE).waitFor({
+        state: 'visible',
+    });
 });
 
 test('ignores Discord tabs that are not on a channel page', async () => {
@@ -954,7 +958,9 @@ test('ignores Discord tabs that are not on a channel page', async () => {
 
     // ignore the invalid tab and show the empty state
     expect(invalidTitle).toBe('Discord | Not a channel');
-    await popup.getByText('No Discord tabs open').waitFor({ state: 'visible' });
+    await popup.getByText(NO_DISCORD_TABS_GUIDANCE).waitFor({
+        state: 'visible',
+    });
 });
 
 test('an ongoing livestream shows the VOD guidance', async () => {
