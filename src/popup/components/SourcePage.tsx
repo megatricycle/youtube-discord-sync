@@ -13,11 +13,12 @@ import {
     TAB_INFORMATION_REFETCH_MS,
 } from '../utils/tabInformation';
 import { DiscordItem } from './DiscordItem';
+import { DiscordLogo } from './DiscordLogo';
 import { ErrorPage } from './ErrorPage';
 import { GenericMessagePage } from './GenericMessagePage';
+import { Header } from './Header';
 import { Loading } from './Loading';
 import { SourceSync } from './SourceSync';
-import { SyncWithHeader } from './SyncWithHeader';
 
 const RETRY = { retry: 15, retryDelay: 250 } as const;
 
@@ -113,7 +114,7 @@ export function SourcePage({ source }: SourcePageProps) {
             />
             <hr className="m-0" />
             <div className="p-4 grow overflow-auto scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950 scrollbar-gutter-auto">
-                <SyncWithHeader />
+                <Header icon={<DiscordLogo />}>Sync with</Header>
                 <div className="font-bold flex flex-col space-y-1 -mx-4">
                     {discordTabs.length ? (
                         discordTabs.map((discordTab) => (

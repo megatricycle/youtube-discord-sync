@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { SyncOption } from '../../types';
 import { SOURCE_DESCRIPTORS } from '../utils/sources';
+import { DiscordLogo } from './DiscordLogo';
 import { DiscordSourceSyncPage } from './DiscordSourceSyncPage';
+import { Header } from './Header';
 import { SyncItem } from './SyncItem';
-import { SyncWithHeader } from './SyncWithHeader';
 import { TitleBar } from './TitleBar';
 
 const sourceOptions = (
@@ -46,7 +47,7 @@ export function DiscordSyncSelector() {
         <div>
             <TitleBar />
             <div className="p-4">
-                <SyncWithHeader />
+                <Header icon={<DiscordLogo />}>Sync with</Header>
                 <ul className="grid grid-cols-3 gap-1 m-auto">
                     {sourceOptions.map((option) => (
                         <li
