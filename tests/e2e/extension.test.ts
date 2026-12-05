@@ -1168,6 +1168,78 @@ test('lists open source tabs and starts syncing when one is chosen', async () =>
     await expectLatestChatVisibility(discordPage, eventTimestamp, true);
 });
 
+test('the sync selector scrolls a long list under a fixed title bar', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+
+    // more source tabs than the popup can show at once
+    const sourceTabCount = 10;
+
+    for (let index = 0; index < sourceTabCount; index += 1) {
+        const youtubePage = await createYouTubePage(
+            youtubeFinishedFixture,
+            `https://www.youtube.com/watch?v=fixture-video-${index}`,
+        );
+        await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
+    }
+
+    // open the Discord popup, which lists every source tab
+    await discordPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+
+    await popup.getByText('Sync with').waitFor({ state: 'visible' });
+    const rows = popup.getByRole('button', {
+        name: /Fixture finished livestream/i,
+    });
+    await expect
+        .poll(() => rows.count(), { timeout: 10_000 })
+        .toBe(sourceTabCount);
+
+    const titleBar = popup.locator('div.bg-indigo-950');
+    const scroller = popup.locator('[data-scroll-container]');
+
+    const titleBarBefore = await titleBar.measure();
+    const before = await scroller.measure();
+
+    // the list is taller than the popup, so it scrolls instead of being clipped
+    expect(before.scrollHeight).toBeGreaterThan(before.clientHeight);
+    expect(before.scrollTop).toBe(0);
+
+    // the title bar is not the thing that overflows
+    expect(titleBarBefore.scrollHeight).toBe(titleBarBefore.clientHeight);
+
+    // the last row starts below the visible area
+    const lastRow = rows.last();
+    const lastRowBefore = await lastRow.measure();
+    expect(lastRowBefore.bottom).toBeGreaterThan(before.bottom);
+
+    await scroller.scrollTo();
+
+    const after = await scroller.measure();
+    const titleBarAfter = await titleBar.measure();
+
+    // only the list area scrolled
+    expect(after.scrollTop).toBeGreaterThan(0);
+
+    // the title bar stayed at the top, above the scrolling area
+    expect(titleBarAfter.top).toBeCloseTo(titleBarBefore.top, 1);
+    expect(titleBarAfter.top).toBeGreaterThanOrEqual(0);
+    expect(titleBarAfter.bottom).toBeLessThanOrEqual(after.top + 1);
+
+    // and the rest of the list is now reachable
+    const lastRowAfter = await lastRow.measure();
+    expect(lastRowAfter.bottom).toBeLessThanOrEqual(after.bottom + 1);
+});
+
 test('opening the popup on another website shows Welcome', async () => {
     const serviceWorker = await launchExtension();
     const page = await createRandomWebpagePage();

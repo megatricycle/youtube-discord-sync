@@ -56,23 +56,28 @@ export function DiscordSyncSelector({
     }
 
     return (
-        <div>
+        <div className="h-full flex flex-col">
             <TitleBar />
-            <div className="p-4">
-                <Header>Sync with</Header>
-                <div className="font-bold flex flex-col space-y-1 -mx-4">
-                    {sourceTabs.map((sourceTab) => (
-                        <SyncListItem
-                            key={sourceTab.id}
-                            icon={SOURCE_DESCRIPTORS[sourceTab.type].icon}
-                            iconClassName={
-                                SOURCE_DESCRIPTORS[sourceTab.type].iconColor
-                            }
-                            label={sourceTab.metadata.title}
-                            showSyncStatus={false}
-                            onClick={() => handleSync(sourceTab.id)}
-                        />
-                    ))}
+            <div
+                className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950 scrollbar-gutter-auto"
+                data-scroll-container
+            >
+                <div className="p-4">
+                    <Header>Sync with</Header>
+                    <div className="font-bold flex flex-col space-y-1 -mx-4">
+                        {sourceTabs.map((sourceTab) => (
+                            <SyncListItem
+                                key={sourceTab.id}
+                                icon={SOURCE_DESCRIPTORS[sourceTab.type].icon}
+                                iconClassName={
+                                    SOURCE_DESCRIPTORS[sourceTab.type].iconColor
+                                }
+                                label={sourceTab.metadata.title}
+                                showSyncStatus={false}
+                                onClick={() => handleSync(sourceTab.id)}
+                            />
+                        ))}
+                    </div>
                 </div>
             </div>
         </div>

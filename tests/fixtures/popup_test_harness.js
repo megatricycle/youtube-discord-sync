@@ -36,16 +36,24 @@ function findElements(document, query) {
 
     if (query.kind === 'role') {
         if (query.role === 'button') {
-            return Array.from(document.querySelectorAll('button')).filter(
+            const buttons = Array.from(
+                document.querySelectorAll('button'),
+            ).filter(
                 (button) =>
                     !query.name ||
                     new RegExp(query.name.source, query.name.flags).test(
                         button.innerText,
                     ),
             );
+
+            return query.last ? buttons.slice(-1) : buttons;
         }
 
-        return Array.from(document.querySelectorAll('input[type="number"]'));
+        const inputs = Array.from(
+            document.querySelectorAll('input[type="number"]'),
+        );
+
+        return query.last ? inputs.slice(-1) : inputs;
     }
 
     const matchesText = (element) => {
@@ -61,6 +69,23 @@ function findElements(document, query) {
             matchesText(element) &&
             !Array.from(element.children).some(matchesText),
     );
+}
+
+/**
+ * Geometry of an element as the popup renders it. `scrollHeight` larger than
+ * `clientHeight` means the element has content it can scroll to; `top`/`bottom`
+ * are viewport coordinates so a test can tell whether the element moves.
+ */
+function measureElement(element) {
+    const rect = element.getBoundingClientRect();
+
+    return {
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+        scrollTop: element.scrollTop,
+        top: rect.top,
+        bottom: rect.bottom,
+    };
 }
 
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
@@ -102,6 +127,26 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     if (request.action === 'click') {
         elements[0]?.click();
         sendResponse({ ready: true, changed: elements.length > 0 });
+        return true;
+    }
+
+    if (request.action === 'measure') {
+        sendResponse({
+            ready: true,
+            measured: elements[0] ? measureElement(elements[0]) : null,
+        });
+        return true;
+    }
+
+    if (request.action === 'scroll') {
+        const element = elements[0];
+        if (element) {
+            const target = Number(request.value);
+            element.scrollTop = Number.isFinite(target)
+                ? target
+                : element.scrollHeight;
+        }
+        sendResponse({ ready: true, changed: Boolean(element) });
         return true;
     }
 

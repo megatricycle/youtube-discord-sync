@@ -58,13 +58,28 @@ type PopupLocatorQuery =
           kind: 'text';
           value?: string;
           pattern?: { source: string; flags: string };
+          last?: boolean;
       }
     | {
           kind: 'role';
           role: 'button' | 'spinbutton';
           name?: { source: string; flags: string };
+          last?: boolean;
       }
     | { kind: 'selector'; selector: string; last?: boolean };
+
+/**
+ * Geometry of a popup element, in popup-viewport coordinates. `scrollHeight`
+ * above `clientHeight` means the element can scroll; `top`/`bottom` let a test
+ * see whether an element moves while something else scrolls.
+ */
+export type PopupElementMeasurement = {
+    scrollHeight: number;
+    clientHeight: number;
+    scrollTop: number;
+    top: number;
+    bottom: number;
+};
 
 type PopupElementSnapshot = {
     text: string;
@@ -81,7 +96,7 @@ type PopupElementSnapshot = {
 
 type PopupBridgeRequest = {
     message: '__e2e_popup_bridge';
-    action: 'ready' | 'query' | 'click' | 'fill';
+    action: 'ready' | 'query' | 'click' | 'fill' | 'measure' | 'scroll';
     query?: PopupLocatorQuery;
     value?: string;
 };
@@ -90,6 +105,7 @@ type PopupBridgeResponse = {
     ready: boolean;
     elements?: PopupElementSnapshot[];
     changed?: boolean;
+    measured?: PopupElementMeasurement | null;
 };
 
 type PopupLocator = {
@@ -104,6 +120,10 @@ type PopupLocator = {
     click(): Promise<void>;
     fill(value: string): Promise<void>;
     inputValue(): Promise<string>;
+    /** Reads the element's rendered size and scroll position. */
+    measure(): Promise<PopupElementMeasurement>;
+    /** Scrolls the element; omitting the value scrolls to the end. */
+    scrollTo(value?: number): Promise<void>;
     last(): PopupLocator;
 };
 
@@ -858,11 +878,25 @@ function createPopupPage(serviceWorker: Worker): PopupPage {
                 }
                 return element.value;
             },
+            async measure() {
+                const measured =
+                    (await sendRequest('measure'))?.measured ?? null;
+                if (!measured) {
+                    throw new Error('Native popup element not found');
+                }
+                return measured;
+            },
+            async scrollTo(value) {
+                const response = await sendRequest(
+                    'scroll',
+                    value === undefined ? undefined : String(value),
+                );
+                if (!response?.changed) {
+                    throw new Error('Native popup element not found');
+                }
+            },
             last() {
-                return createLocator({
-                    ...query,
-                    ...(query.kind === 'selector' ? { last: true } : {}),
-                });
+                return createLocator({ ...query, last: true });
             },
         };
     }
