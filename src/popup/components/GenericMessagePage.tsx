@@ -21,11 +21,11 @@ export function GenericMessagePage({
     const isReactIcon = typeof Icon === 'function';
 
     return (
-        <div>
+        <div className="h-full flex flex-col">
             {showTitleBar && <TitleBar />}
             <div
                 className={clsx(
-                    'flex flex-col justify-center items-center gap-6 p-8',
+                    'grow flex flex-col justify-center items-center gap-6 p-8',
                 )}
             >
                 {isReactIcon ? <Icon size={64} /> : Icon}

@@ -21,7 +21,7 @@ export function Loading({ delay = APPEAR_DELAY_MS }: LoadingProps) {
 
     return (
         <div
-            className="flex items-center justify-center gap-1 py-16"
+            className="flex items-center justify-center gap-1 py-16 h-full"
             role="status"
             aria-label="Loading"
         >

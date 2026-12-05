@@ -48,7 +48,7 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
     }
 
     return (
-        <div>
+        <div className="shrink-0">
             <div
                 data-sync-card
                 className="w-full h-40 bg-gray-700 bg-cover bg-center relative p-4"

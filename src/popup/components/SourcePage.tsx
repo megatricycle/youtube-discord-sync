@@ -105,14 +105,14 @@ export function SourcePage({ source }: SourcePageProps) {
     }
 
     return (
-        <div>
+        <div className="h-full flex flex-col">
             <SourceSync
                 tabId={tabInformation.id}
                 metadata={tabInformation.metadata}
                 options={tabInformation.options}
             />
             <hr className="m-0" />
-            <div className="p-4">
+            <div className="p-4 grow overflow-auto scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950 scrollbar-gutter-auto">
                 <SyncWithHeader />
                 <div className="font-bold flex flex-col space-y-1 -mx-4">
                     {discordTabs.length ? (
