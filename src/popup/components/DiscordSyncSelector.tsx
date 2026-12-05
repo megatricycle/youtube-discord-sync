@@ -1,45 +1,57 @@
-import { useState } from 'react';
-import type { SyncOption } from '../../types';
-import { SOURCE_DESCRIPTORS } from '../utils/sources';
-import { DiscordLogo } from './DiscordLogo';
-import { DiscordSourceSyncPage } from './DiscordSourceSyncPage';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { SourceTabInformationValid } from '../../types';
+import { getSourceTabs, startSync } from '../utils/chrome';
+import { NO_SOURCE_GUIDANCE, SOURCE_DESCRIPTORS } from '../utils/sources';
+import { TAB_INFORMATION_REFETCH_MS } from '../utils/tabInformation';
+import { GenericMessagePage } from './GenericMessagePage';
 import { Header } from './Header';
-import { SyncItem } from './SyncItem';
+import { Loading } from './Loading';
+import { SyncListItem } from './SyncListItem';
 import { TitleBar } from './TitleBar';
 
-const sourceOptions = (
-    Object.keys(SOURCE_DESCRIPTORS) as Array<keyof typeof SOURCE_DESCRIPTORS>
-).map((id) => ({ id, ...SOURCE_DESCRIPTORS[id] }));
+const RETRY = { retry: 15, retryDelay: 250 } as const;
 
-export function DiscordSyncSelector() {
-    const [selectedOption, setSelectedOption] = useState<SyncOption | null>(
-        null,
-    );
+type DiscordSyncSelectorProps = {
+    discordTabId: number;
+};
 
-    function handleOptionChange(option: SyncOption) {
-        setSelectedOption(option);
+export function DiscordSyncSelector({
+    discordTabId,
+}: DiscordSyncSelectorProps) {
+    const queryClient = useQueryClient();
+
+    const { data: sourceTabs, isLoading } = useQuery<
+        SourceTabInformationValid[]
+    >({
+        queryKey: ['sourceTabs'],
+        queryFn: getSourceTabs,
+        ...RETRY,
+        refetchInterval: (query) =>
+            query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
+    });
+
+    function handleSync(sourceTabId: number) {
+        void startSync(sourceTabId, discordTabId).then(() => {
+            queryClient.invalidateQueries({
+                queryKey: ['discordTabInformation'],
+            });
+            queryClient.invalidateQueries({
+                queryKey: ['sourceTabInformation'],
+            });
+            queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
+            queryClient.invalidateQueries({ queryKey: ['playbackTimestamp'] });
+        });
     }
 
-    function handlePageBack() {
-        setSelectedOption(null);
+    if (isLoading || !sourceTabs) {
+        return <Loading />;
     }
 
-    if (selectedOption === 'timestamp') {
-        // @TODO:
+    if (!sourceTabs.length) {
         return (
-            <div>
-                <TitleBar />
-                <p className="pt-4">This feature is not yet implemented.</p>
-            </div>
-        );
-    }
-
-    if (selectedOption) {
-        return (
-            <DiscordSourceSyncPage
-                source={selectedOption}
-                onBack={handlePageBack}
-            />
+            <GenericMessagePage>
+                <p>{NO_SOURCE_GUIDANCE}</p>
+            </GenericMessagePage>
         );
     }
 
@@ -47,21 +59,21 @@ export function DiscordSyncSelector() {
         <div>
             <TitleBar />
             <div className="p-4">
-                <Header icon={<DiscordLogo />}>Sync with</Header>
-                <ul className="grid grid-cols-3 gap-1 m-auto">
-                    {sourceOptions.map((option) => (
-                        <li
-                            key={option.id}
-                            className="flex justify-center items-center"
-                        >
-                            <SyncItem
-                                icon={option.icon}
-                                label={option.label}
-                                onClick={() => handleOptionChange(option.id)}
-                            />
-                        </li>
+                <Header>Sync with</Header>
+                <div className="font-bold flex flex-col space-y-1 -mx-4">
+                    {sourceTabs.map((sourceTab) => (
+                        <SyncListItem
+                            key={sourceTab.id}
+                            icon={SOURCE_DESCRIPTORS[sourceTab.type].icon}
+                            iconClassName={
+                                SOURCE_DESCRIPTORS[sourceTab.type].iconColor
+                            }
+                            label={sourceTab.metadata.title}
+                            showSyncStatus={false}
+                            onClick={() => handleSync(sourceTab.id)}
+                        />
                     ))}
-                </ul>
+                </div>
             </div>
         </div>
     );

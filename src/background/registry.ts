@@ -20,6 +20,7 @@ import type {
     RegistryState,
     SourceTabEntry,
     SourceTabInformation,
+    SourceTabInformationValid,
     SourceTabReport,
     SyncOptions,
     TabEntry,
@@ -502,22 +503,14 @@ export async function updateOptions(
 /* Reads                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export async function getSourceTabInformation(
-    tabId: number,
-): Promise<SourceTabInformation | null> {
-    await ready;
-
-    const entry = sourceEntry(tabId);
-
-    if (!entry) {
-        return null;
-    }
-
+function toSourceTabInformation(entry: SourceTabEntry): SourceTabInformation {
     const common = {
-        id: tabId,
+        id: entry.tabId,
         status: entry.status,
         error: entry.error,
-        syncingDiscordTabIds: [...(state.syncSessions[String(tabId)] ?? [])],
+        syncingDiscordTabIds: [
+            ...(state.syncSessions[String(entry.tabId)] ?? []),
+        ],
         options: { offset: entry.offset, isPaused: entry.isPaused },
     };
 
@@ -526,6 +519,34 @@ export async function getSourceTabInformation(
     }
 
     return { ...common, type: 'spwn', metadata: entry.metadata };
+}
+
+export async function getSourceTabInformation(
+    tabId: number,
+): Promise<SourceTabInformation | null> {
+    await ready;
+
+    const entry = sourceEntry(tabId);
+
+    return entry ? toSourceTabInformation(entry) : null;
+}
+
+export async function getSourceTabs(): Promise<SourceTabInformationValid[]> {
+    await ready;
+
+    return Object.values(state.tabs)
+        .filter((entry): entry is SourceTabEntry => entry.type !== 'discord')
+        .filter(
+            (entry) =>
+                entry.status === 'active' &&
+                entry.error === null &&
+                entry.metadata !== null,
+        )
+        .sort((a, b) => a.tabId - b.tabId)
+        .map(
+            (entry) =>
+                toSourceTabInformation(entry) as SourceTabInformationValid,
+        );
 }
 
 export async function getDiscordTabs(): Promise<DiscordTab[]> {

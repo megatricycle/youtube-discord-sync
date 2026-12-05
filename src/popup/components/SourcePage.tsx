@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FaDiscord } from 'react-icons/fa';
 import type { DiscordTab, SourceId, SourceTabInformation } from '../../types';
 import {
     getCurrentTab,
@@ -12,13 +13,12 @@ import {
     hasMetadata,
     TAB_INFORMATION_REFETCH_MS,
 } from '../utils/tabInformation';
-import { DiscordItem } from './DiscordItem';
-import { DiscordLogo } from './DiscordLogo';
 import { ErrorPage } from './ErrorPage';
 import { GenericMessagePage } from './GenericMessagePage';
 import { Header } from './Header';
 import { Loading } from './Loading';
 import { SourceSync } from './SourceSync';
+import { SyncListItem } from './SyncListItem';
 
 const RETRY = { retry: 15, retryDelay: 250 } as const;
 
@@ -82,6 +82,18 @@ export function SourcePage({ source }: SourcePageProps) {
         void stopSync(tabInformation.id, tabId).then(refresh);
     }
 
+    function toggleSync(tabId: number) {
+        if (!tabInformation) {
+            return;
+        }
+
+        if (tabInformation.syncingDiscordTabIds.includes(tabId)) {
+            handleUnsync(tabId);
+        } else {
+            handleSync(tabId);
+        }
+    }
+
     if (tabInformationError || tabInformation?.status === 'error') {
         return <ErrorPage />;
     }
@@ -114,28 +126,34 @@ export function SourcePage({ source }: SourcePageProps) {
             />
             <hr className="m-0" />
             <div className="p-4 grow overflow-auto scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950 scrollbar-gutter-auto">
-                <Header icon={<DiscordLogo />}>Sync with</Header>
+                <Header>Sync with</Header>
                 <div className="font-bold flex flex-col space-y-1 -mx-4">
                     {discordTabs.length ? (
-                        discordTabs.map((discordTab) => (
-                            <DiscordItem
-                                key={discordTab.id}
-                                tab={discordTab}
-                                syncing={
-                                    tabInformation.syncingDiscordTabIds.includes(
-                                        discordTab.id,
-                                    ) && discordTab.status === 'active'
-                                }
-                                paused={tabInformation.options.isPaused}
-                                syncingElsewhere={
-                                    discordTab.syncingSourceTabId !== null &&
-                                    discordTab.syncingSourceTabId !==
-                                        tabInformation.id
-                                }
-                                onSync={() => handleSync(discordTab.id)}
-                                onUnsync={() => handleUnsync(discordTab.id)}
-                            />
-                        ))
+                        discordTabs.map((discordTab) => {
+                            const syncing =
+                                tabInformation.syncingDiscordTabIds.includes(
+                                    discordTab.id,
+                                ) && discordTab.status === 'active';
+
+                            return (
+                                <SyncListItem
+                                    key={discordTab.id}
+                                    icon={FaDiscord}
+                                    iconClassName="text-[#5865F2]"
+                                    label={discordTab.channelName ?? ''}
+                                    syncing={syncing}
+                                    paused={tabInformation.options.isPaused}
+                                    syncingElsewhere={
+                                        discordTab.syncingSourceTabId !==
+                                            null &&
+                                        discordTab.syncingSourceTabId !==
+                                            tabInformation.id
+                                    }
+                                    disabled={discordTab.status === 'error'}
+                                    onClick={() => toggleSync(discordTab.id)}
+                                />
+                            );
+                        })
                     ) : (
                         <div className="pl-4 text-white/50">
                             No Discord tabs open

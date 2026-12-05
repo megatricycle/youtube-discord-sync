@@ -16,6 +16,7 @@ import {
     getDiscordTabs,
     getPlaybackTimestamp,
     getSourceTabInformation,
+    getSourceTabs,
     recordDiscordTab,
     recordSourceTab,
     recordTimestamp,
@@ -101,6 +102,8 @@ function isPopupRequest(request: unknown): request is PopupRequest {
         case 'get_playback_timestamp':
             return typeof request.tabId === 'number';
         case 'get_discord_tabs':
+            return true;
+        case 'get_source_tabs':
             return true;
         case 'start_sync':
         case 'stop_sync':
@@ -248,6 +251,8 @@ async function handlePopupRequest(request: PopupRequest): Promise<unknown> {
             return getSourceTabInformation(request.tabId);
         case 'get_discord_tabs':
             return getDiscordTabs();
+        case 'get_source_tabs':
+            return getSourceTabs();
         case 'get_discord_tab_information':
             return getDiscordTabInformation(request.tabId);
         case 'get_playback_timestamp':

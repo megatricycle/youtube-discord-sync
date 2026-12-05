@@ -32,6 +32,8 @@ const CHANNELS = ['#general', '#announcements', '#memes'] as const;
 const SERVER_NAME = 'The Example Discord Server';
 const VOD_GUIDANCE =
     'To start, go to a YouTube livestream VOD or premiere to start syncing.';
+const NO_SOURCE_GUIDANCE =
+    'To start, open a YouTube (or other supported sites) livestream VOD.';
 
 /** The microformat of `youtube_finished_livestream.html`, for injecting late. */
 const FINISHED_LIVESTREAM_MICROFORMAT = JSON.stringify({
@@ -486,11 +488,11 @@ test('unsyncs a Discord channel and returns its popup to the sync selector', asy
     await discordPage.bringToFront();
     const discordPopup = await openPopup(serviceWorker);
 
-    // the popup should show its selector, not YouTube sync information
+    // the popup returns to the source list, not the sync view
     await discordPopup.getByText('Sync with').waitFor({ state: 'visible' });
     await expect
         .poll(() =>
-            discordPopup.getByText('Fixture finished livestream').count(),
+            discordPopup.getByRole('button', { name: /Stop syncing/i }).count(),
         )
         .toBe(0);
 });
@@ -534,11 +536,11 @@ test('stops an ongoing sync from the Discord popup', async () => {
         .waitFor({ state: 'visible' });
     await discordPopup.getByRole('button', { name: /Stop syncing/i }).click();
 
-    // stopping it returns the popup to the source selector
+    // stopping it returns the popup to the source list, not the sync view
     await discordPopup.getByText('Sync with').waitFor({ state: 'visible' });
     await expect
         .poll(() =>
-            discordPopup.getByText('Fixture finished livestream').count(),
+            discordPopup.getByRole('button', { name: /Stop syncing/i }).count(),
         )
         .toBe(0);
 
@@ -740,13 +742,11 @@ test('navigating in place away from the video stops its Discord sync', async () 
     await discordPage.bringToFront();
     const discordPopup = await openPopup(serviceWorker);
 
-    // verify the Discord tab no longer reports a YouTube sync
-    await discordPopup.getByText('Sync with').waitFor({ state: 'visible' });
-    await expect
-        .poll(() =>
-            discordPopup.getByText('Fixture finished livestream').count(),
-        )
-        .toBe(0);
+    // with no valid source left, the popup explains what to open
+    await discordPopup.getByText(NO_SOURCE_GUIDANCE).waitFor({
+        state: 'visible',
+    });
+    expect(await discordPopup.getByText('Sync with').count()).toBe(0);
 });
 
 test('closing the YouTube source tab stops its Discord sync', async () => {
@@ -788,13 +788,11 @@ test('closing the YouTube source tab stops its Discord sync', async () => {
     await discordPage.bringToFront();
     const discordPopup = await openPopup(serviceWorker);
 
-    // verify the Discord tab no longer reports a YouTube sync
-    await discordPopup.getByText('Sync with').waitFor({ state: 'visible' });
-    await expect
-        .poll(() =>
-            discordPopup.getByText('Fixture finished livestream').count(),
-        )
-        .toBe(0);
+    // with the only source closed, the popup explains what to open
+    await discordPopup.getByText(NO_SOURCE_GUIDANCE).waitFor({
+        state: 'visible',
+    });
+    expect(await discordPopup.getByText('Sync with').count()).toBe(0);
 });
 
 test('navigating the YouTube source tab stops its Discord sync', async () => {
@@ -836,11 +834,11 @@ test('navigating the YouTube source tab stops its Discord sync', async () => {
     await discordPage.bringToFront();
     const discordPopup = await openPopup(serviceWorker);
 
-    // verify the previous YouTube sync has ended
+    // the previous sync has ended and the popup is back on the source list
     await discordPopup.getByText('Sync with').waitFor({ state: 'visible' });
     await expect
         .poll(() =>
-            discordPopup.getByText('Fixture finished livestream').count(),
+            discordPopup.getByRole('button', { name: /Stop syncing/i }).count(),
         )
         .toBe(0);
 });
@@ -1097,7 +1095,7 @@ test('a transient player source reset keeps the VOD registered', async () => {
     expect(await popup.getByText(VOD_GUIDANCE).count()).toBe(0);
 });
 
-test('opening the popup on Discord shows the sync option selector', async () => {
+test('opening the popup on Discord with no source tabs shows guidance', async () => {
     const serviceWorker = await launchExtension();
     const discordPage = await createDiscordChannelPage(
         CHANNELS[0],
@@ -1110,27 +1108,58 @@ test('opening the popup on Discord shows the sync option selector', async () => 
         'get_tab_information',
     );
 
-    // open the popup on a Discord channel
+    // open the popup on a Discord channel with no source tabs open
     await discordPage.bringToFront();
-
     const popup = await openPopup(serviceWorker);
 
-    // show the available sync options
+    // explain what to open instead of showing an empty list
+    await popup.getByText(NO_SOURCE_GUIDANCE).waitFor({ state: 'visible' });
+    expect(await popup.getByText('Sync with').count()).toBe(0);
+});
+
+test('lists open source tabs and starts syncing when one is chosen', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    const youtubePage = await createYouTubePage(youtubeFinishedFixture);
+    const spwnPage = await createSpwnPage(spwnStreamingFixture);
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+    await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
+    await waitForContentScript(serviceWorker, spwnPage, 'fetch_spwn_info');
+
+    // open the Discord popup with a YouTube and a SPWN source tab open
+    await discordPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+
+    // both sources appear in the single list
     await popup.getByText('Sync with').waitFor({ state: 'visible' });
+    await popup
+        .getByText('Fixture finished livestream')
+        .waitFor({ state: 'visible' });
+    await popup.getByText('Fixture SPWN event').waitFor({ state: 'visible' });
 
-    // select YouTube as the sync source
-    await popup.getByRole('button', { name: /youtube/i }).click();
+    // choosing the YouTube source starts a sync and switches to the sync view
+    await popup
+        .getByRole('button', { name: /Fixture finished livestream/i })
+        .click();
+    await popup
+        .getByRole('button', { name: /Stop syncing/i })
+        .waitFor({ state: 'visible' });
 
-    // prompt the user to open a YouTube livestream VOD
-    await expect
-        .poll(() =>
-            popup
-                .getByText(
-                    'To start, open this extension in a YouTube livestream VOD tab.',
-                )
-                .count(),
-        )
-        .toBeGreaterThan(0);
+    // the Discord tab follows the chosen source's playback
+    await dispatchTimeUpdate(youtubePage);
+    const eventTimestamp = await getYoutubeTimestamp(
+        serviceWorker,
+        youtubePage,
+    );
+    await expectLatestChatVisibility(discordPage, eventTimestamp, true);
 });
 
 test('opening the popup on another website shows Welcome', async () => {

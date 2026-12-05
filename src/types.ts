@@ -263,8 +263,6 @@ export type DiscordTab = {
       }
 );
 
-export type SyncOption = SourceId | 'timestamp';
-
 export type DiscordTabInformation = {
     id: number;
     channelName: string | null;
@@ -274,6 +272,7 @@ export type DiscordTabInformation = {
 export type PopupRequest =
     | { type: 'get_tab_context'; tabId: number }
     | { type: 'get_source_tab_information'; tabId: number }
+    | { type: 'get_source_tabs' }
     | { type: 'get_discord_tabs' }
     | { type: 'get_discord_tab_information'; tabId: number }
     | { type: 'get_playback_timestamp'; tabId: number }

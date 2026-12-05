@@ -4,6 +4,7 @@ import type {
     PlaybackTimestampResponse,
     PopupRequest,
     SourceTabInformation,
+    SourceTabInformationValid,
     SyncOptions,
     TabContext,
 } from '../../types';
@@ -55,6 +56,14 @@ export async function getSourceTabInformation(
 
 export async function getDiscordTabs(): Promise<DiscordTab[]> {
     const tabs = await sendRequest<DiscordTab[]>({ type: 'get_discord_tabs' });
+
+    return tabs ?? [];
+}
+
+export async function getSourceTabs(): Promise<SourceTabInformationValid[]> {
+    const tabs = await sendRequest<SourceTabInformationValid[]>({
+        type: 'get_source_tabs',
+    });
 
     return tabs ?? [];
 }

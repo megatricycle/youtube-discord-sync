@@ -80,7 +80,7 @@ export function Discord() {
     }
 
     if (syncingSourceTabId === null) {
-        return <DiscordSyncSelector />;
+        return <DiscordSyncSelector discordTabId={tabInformation.id} />;
     }
 
     if (
@@ -92,7 +92,7 @@ export function Discord() {
     }
 
     if (!hasMetadata(sourceInformation)) {
-        return <DiscordSyncSelector />;
+        return <DiscordSyncSelector discordTabId={tabInformation.id} />;
     }
 
     return (
