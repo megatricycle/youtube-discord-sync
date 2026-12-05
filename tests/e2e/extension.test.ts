@@ -536,6 +536,15 @@ test('stops an ongoing sync from the Discord popup', async () => {
     await discordPopup
         .getByText('Fixture finished livestream')
         .waitFor({ state: 'visible' });
+
+    // the channel being synced is shown read-only, not as a clickable row
+    await discordPopup.getByText(CHANNELS[0]).waitFor({ state: 'visible' });
+    expect(
+        await discordPopup
+            .getByRole('button', { name: new RegExp(CHANNELS[0], 'i') })
+            .count(),
+    ).toBe(0);
+
     await discordPopup.getByRole('button', { name: /Stop syncing/i }).click();
 
     // stopping it returns the popup to the source list, not the sync view

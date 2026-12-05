@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FaTimes } from 'react-icons/fa';
+import { FaDiscord, FaTimes } from 'react-icons/fa';
 import type { DiscordTabInformation, SourceTabInformation } from '../../types';
 import {
     getCurrentTab,
@@ -96,26 +96,37 @@ export function Discord() {
     }
 
     return (
-        <div>
+        <div className="h-full flex flex-col">
             <SourceSync
                 tabId={sourceInformation.id}
                 metadata={sourceInformation.metadata}
                 options={sourceInformation.options}
             />
             <hr className="m-0" />
-            <div className="flex justify-between items-center p-4">
-                <Button
-                    type="button"
-                    className="flex shrink-0 items-center gap-x-1 text-xs"
-                    onClick={handleStopSync}
-                >
-                    <FaTimes />
-                    <span>Stop syncing</span>
-                </Button>
-                <DiscordCopySearchButton
-                    tabId={sourceInformation.id}
-                    channelName={tabInformation.channelName}
-                />
+            <div className="p-4 flex flex-col justify-between grow">
+                <div className="font-bold flex min-w-0 items-center gap-2 text-nowrap overflow-hidden">
+                    <FaDiscord
+                        aria-hidden
+                        className="size-4 shrink-0 text-[#5865F2]"
+                    />
+                    <span className="overflow-hidden text-ellipsis">
+                        {tabInformation.channelName ?? ''}
+                    </span>
+                </div>
+                <div className="flex justify-between items-center w-full">
+                    <Button
+                        type="button"
+                        className="flex shrink-0 items-center gap-x-1 text-xs"
+                        onClick={handleStopSync}
+                    >
+                        <FaTimes />
+                        <span>Stop syncing</span>
+                    </Button>
+                    <DiscordCopySearchButton
+                        tabId={sourceInformation.id}
+                        channelName={tabInformation.channelName}
+                    />
+                </div>
             </div>
         </div>
     );
