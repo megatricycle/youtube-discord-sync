@@ -1,6 +1,7 @@
 import type { IconType } from 'react-icons';
-import { FaBroadcastTower, FaYoutube } from 'react-icons/fa';
+import { FaYoutube } from 'react-icons/fa';
 import type { SourceId } from '../../types';
+import { SpwnIcon } from '../components/SpwnIcon';
 
 export type SourceDescriptor = {
     label: string;
@@ -29,8 +30,8 @@ export const SOURCE_DESCRIPTORS: Record<SourceId, SourceDescriptor> = {
     },
     spwn: {
         label: 'SPWN',
-        icon: FaBroadcastTower,
-        iconColor: 'text-fuchsia-500',
+        icon: SpwnIcon,
+        iconColor: 'text-white',
         guidance: 'To start, go to a SPWN archive stream to start syncing.',
     },
 };
