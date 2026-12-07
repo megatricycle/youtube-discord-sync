@@ -1348,7 +1348,7 @@ test('starts, plays, pauses and stops a manual sync from a Discord tab', async (
     await popup.getByRole('button', { name: /or sync manually/i }).click();
 
     // the manual page shows the channel and a prefilled clock
-    await popup.getByText('Discord Time Machine').waitFor({ state: 'visible' });
+    await popup.locator('#manual-sync-datetime').waitFor({ state: 'visible' });
     await popup.getByText(CHANNELS[0]).waitFor({ state: 'visible' });
     const input = popup.locator('#manual-sync-datetime');
     await expect
