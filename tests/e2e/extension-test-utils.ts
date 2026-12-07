@@ -504,6 +504,22 @@ async function readPlaybackTimestamp(
 }
 
 /**
+ * Reads the virtual "now" the background computes for a manual sync, so a test
+ * can confirm its clock is actually advancing rather than trusting the popup.
+ */
+export async function getManualSyncTimestamp(
+    serviceWorker: Worker,
+    discordPage: Page,
+): Promise<string | null> {
+    const tabId = await getTabId(serviceWorker, discordPage.url());
+    const response = await sendExtensionRequest<{
+        currentDateTime: string;
+    } | null>(serviceWorker, { type: 'get_manual_sync', tabId });
+
+    return response?.currentDateTime ?? null;
+}
+
+/**
  * Reads the timestamp the background cached for a source tab, which is the
  * same value the app displays.
  */

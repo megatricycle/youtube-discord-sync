@@ -5,7 +5,7 @@ import {
     getCurrentTab,
     getDiscordTabInformation,
     getSourceTabInformation,
-    stopSync,
+    stopSourceSync,
 } from '../utils/chrome';
 import {
     hasMetadata,
@@ -16,6 +16,7 @@ import { DiscordCopySearchButton } from './DiscordCopySearchButton';
 import { DiscordSyncSelector } from './DiscordSyncSelector';
 import { ErrorPage } from './ErrorPage';
 import { Loading } from './Loading';
+import { ManualSync } from './ManualSync';
 import { SourceSync } from './SourceSync';
 
 const RETRY = { retry: 15, retryDelay: 250 } as const;
@@ -39,23 +40,29 @@ export function Discord() {
             query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
     });
 
-    const syncingSourceTabId = tabInformation?.syncingSourceTabId ?? null;
+    const syncOwner = tabInformation?.syncOwner ?? null;
+    const syncingSourceTabId =
+        syncOwner?.kind === 'source' ? syncOwner.sourceTabId : null;
 
-    function handleStopSync() {
-        if (syncingSourceTabId === null || !tabInformation) {
+    function handleStopSourceSync() {
+        if (syncOwner?.kind !== 'source' || !tabInformation) {
             return;
         }
 
-        void stopSync(syncingSourceTabId, tabInformation.id).then(() => {
-            queryClient.invalidateQueries({
-                queryKey: ['discordTabInformation'],
-            });
-            queryClient.invalidateQueries({
-                queryKey: ['sourceTabInformation'],
-            });
-            queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
-            queryClient.invalidateQueries({ queryKey: ['playbackTimestamp'] });
-        });
+        void stopSourceSync(syncOwner.sourceTabId, tabInformation.id).then(
+            () => {
+                queryClient.invalidateQueries({
+                    queryKey: ['discordTabInformation'],
+                });
+                queryClient.invalidateQueries({
+                    queryKey: ['sourceTabInformation'],
+                });
+                queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
+                queryClient.invalidateQueries({
+                    queryKey: ['playbackTimestamp'],
+                });
+            },
+        );
     }
 
     const {
@@ -79,8 +86,17 @@ export function Discord() {
         return <Loading />;
     }
 
-    if (syncingSourceTabId === null) {
+    if (syncOwner === null) {
         return <DiscordSyncSelector discordTabId={tabInformation.id} />;
+    }
+
+    if (syncOwner.kind === 'manual') {
+        return (
+            <ManualSync
+                discordTabId={tabInformation.id}
+                channelName={tabInformation.channelName}
+            />
+        );
     }
 
     if (
@@ -117,7 +133,7 @@ export function Discord() {
                     <Button
                         type="button"
                         className="flex shrink-0 items-center gap-x-1 text-xs"
-                        onClick={handleStopSync}
+                        onClick={handleStopSourceSync}
                     >
                         <FaTimes />
                         <span>Stop syncing</span>

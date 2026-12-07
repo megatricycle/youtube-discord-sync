@@ -1,11 +1,13 @@
 import type {
     DiscordTab,
     DiscordTabInformation,
+    ManualSyncInformation,
+    ManualSyncUpdate,
     PlaybackTimestampResponse,
     PopupRequest,
+    SourceSyncOptions,
     SourceTabInformation,
     SourceTabInformationValid,
-    SyncOptions,
     TabContext,
 } from '../../types';
 
@@ -94,23 +96,63 @@ export async function getPlaybackTimestamp(
     return response?.timestamp ?? null;
 }
 
-export function startSync(
+export function startSourceSync(
     sourceTabId: number,
     discordTabId: number,
 ): Promise<unknown> {
-    return sendRequest({ type: 'start_sync', sourceTabId, discordTabId });
+    return sendRequest({
+        type: 'start_source_sync',
+        sourceTabId,
+        discordTabId,
+    });
 }
 
-export function stopSync(
+export function stopSourceSync(
     sourceTabId: number,
     discordTabId: number,
 ): Promise<unknown> {
-    return sendRequest({ type: 'stop_sync', sourceTabId, discordTabId });
+    return sendRequest({
+        type: 'stop_source_sync',
+        sourceTabId,
+        discordTabId,
+    });
 }
 
-export function updateSyncOptions(
+export function updateSourceSyncOptions(
     sourceTabId: number,
-    options: Partial<SyncOptions>,
+    options: Partial<SourceSyncOptions>,
 ): Promise<PlaybackTimestampResponse | null> {
-    return sendRequest({ type: 'update_options', sourceTabId, options });
+    return sendRequest({
+        type: 'update_source_sync_options',
+        sourceTabId,
+        options,
+    });
+}
+
+export function startManualSync(discordTabId: number): Promise<unknown> {
+    return sendRequest({ type: 'start_manual_sync', discordTabId });
+}
+
+export function stopManualSync(discordTabId: number): Promise<unknown> {
+    return sendRequest({ type: 'stop_manual_sync', discordTabId });
+}
+
+export function updateManualSync(
+    discordTabId: number,
+    update: ManualSyncUpdate,
+): Promise<ManualSyncInformation | null> {
+    return sendRequest({
+        type: 'update_manual_sync',
+        discordTabId,
+        update,
+    });
+}
+
+export async function getManualSync(
+    tabId: NonNullable<chrome.tabs.Tab['id']>,
+): Promise<ManualSyncInformation | null> {
+    return sendRequest<ManualSyncInformation>({
+        type: 'get_manual_sync',
+        tabId,
+    });
 }

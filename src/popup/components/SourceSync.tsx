@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FaPause, FaPlay } from 'react-icons/fa';
-import type { SourceMetadataBase, SyncOptions } from '../../types';
-import { getPlaybackTimestamp, updateSyncOptions } from '../utils/chrome';
+import type { SourceMetadataBase, SourceSyncOptions } from '../../types';
+import { getPlaybackTimestamp, updateSourceSyncOptions } from '../utils/chrome';
 import { ClearButton } from './ClearButton';
 
 type SourceSyncProps = {
@@ -10,7 +10,7 @@ type SourceSyncProps = {
         thumbnail?: string | null;
         channelTitle?: string | null;
     };
-    options: SyncOptions;
+    options: SourceSyncOptions;
 };
 
 export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
@@ -27,8 +27,8 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
 
     const currentTimestamp = timestamp ? new Date(timestamp) : null;
 
-    function handleOptionChange(option: Partial<SyncOptions>) {
-        void updateSyncOptions(tabId, option).then(() => {
+    function handleOptionChange(option: Partial<SourceSyncOptions>) {
+        void updateSourceSyncOptions(tabId, option).then(() => {
             // Prefix match: the Discord popup keys its equivalent query by
             // source tab id, the source popup by source type.
             queryClient.invalidateQueries({

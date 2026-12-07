@@ -2,29 +2,35 @@ import type {
     ContentMessage,
     DiscordContentMessage,
     DiscordTabReport,
+    ManualSyncUpdate,
     PlaybackTimestampResponse,
     PopupRequest,
     SourceContentMessage,
     SourceOptionsResponse,
+    SourceSyncOptions,
     SourceTabReport,
-    SyncOptions,
     TabContext,
 } from '../types';
 import {
-    getActiveSyncTargetTabIds,
+    getActiveManualSyncTargets,
+    getActiveSourceSyncTargetTabIds,
     getDiscordTabInformation,
     getDiscordTabs,
+    getManualSyncInformation,
     getPlaybackTimestamp,
     getSourceTabInformation,
     getSourceTabs,
     recordDiscordTab,
     recordSourceTab,
     recordTimestamp,
-    startSync,
-    stopSync,
+    startManualSync,
+    startSourceSync,
+    stopManualSync,
+    stopSourceSync,
     unregisterTab,
     unregisterTabForNavigation,
-    updateOptions,
+    updateManualSync,
+    updateSourceSyncOptions,
 } from './registry';
 import { findSourceForHostname, isSourceId } from './sources';
 
@@ -68,6 +74,15 @@ function isDiscordTabReport(value: unknown): value is DiscordTabReport {
     );
 }
 
+function isManualSyncUpdate(value: unknown): value is ManualSyncUpdate {
+    return (
+        isRecord(value) &&
+        (value.currentDateTime === undefined ||
+            typeof value.currentDateTime === 'string') &&
+        (value.isPaused === undefined || typeof value.isPaused === 'boolean')
+    );
+}
+
 function isContentMessage(request: unknown): request is ContentMessage {
     if (!isRecord(request)) {
         return false;
@@ -100,21 +115,30 @@ function isPopupRequest(request: unknown): request is PopupRequest {
         case 'get_source_tab_information':
         case 'get_discord_tab_information':
         case 'get_playback_timestamp':
+        case 'get_manual_sync':
             return typeof request.tabId === 'number';
         case 'get_discord_tabs':
             return true;
         case 'get_source_tabs':
             return true;
-        case 'start_sync':
-        case 'stop_sync':
+        case 'start_source_sync':
+        case 'stop_source_sync':
             return (
                 typeof request.sourceTabId === 'number' &&
                 typeof request.discordTabId === 'number'
             );
-        case 'update_options':
+        case 'update_source_sync_options':
             return (
                 typeof request.sourceTabId === 'number' &&
                 isRecord(request.options)
+            );
+        case 'start_manual_sync':
+        case 'stop_manual_sync':
+            return typeof request.discordTabId === 'number';
+        case 'update_manual_sync':
+            return (
+                typeof request.discordTabId === 'number' &&
+                isManualSyncUpdate(request.update)
             );
         default:
             return false;
@@ -160,10 +184,31 @@ async function forwardTimestamp(
         return;
     }
 
-    const targetTabIds = await getActiveSyncTargetTabIds(sourceTabId);
+    const targetTabIds = await getActiveSourceSyncTargetTabIds(sourceTabId);
 
     await Promise.all(
         targetTabIds.map((tabId) =>
+            chrome.tabs
+                .sendMessage(tabId, {
+                    type: 'video_timeupdate',
+                    timestamp,
+                } satisfies DiscordContentMessage)
+                .catch(() => undefined),
+        ),
+    );
+}
+
+const MANUAL_SYNC_TICK_MS = 250;
+
+async function tickManualSyncs(): Promise<void> {
+    const targets = await getActiveManualSyncTargets();
+
+    if (!targets.length) {
+        return;
+    }
+
+    await Promise.all(
+        targets.map(({ tabId, timestamp }) =>
             chrome.tabs
                 .sendMessage(tabId, {
                     type: 'video_timeupdate',
@@ -214,11 +259,11 @@ async function handleContentMessage(
  * channels, so only the response guarantees the cache is current by the time
  * the popup refetches.
  */
-async function handleUpdateOptions(
+async function handleUpdateSourceSyncOptions(
     sourceTabId: number,
-    options: Partial<SyncOptions>,
+    options: Partial<SourceSyncOptions>,
 ): Promise<PlaybackTimestampResponse> {
-    const offset = await updateOptions(sourceTabId, options);
+    const offset = await updateSourceSyncOptions(sourceTabId, options);
 
     if (offset === null) {
         return { timestamp: null };
@@ -259,14 +304,27 @@ async function handlePopupRequest(request: PopupRequest): Promise<unknown> {
             return {
                 timestamp: await getPlaybackTimestamp(request.tabId),
             } satisfies PlaybackTimestampResponse;
-        case 'start_sync':
-            return startSync(request.sourceTabId, request.discordTabId);
-        case 'stop_sync':
-            await stopSync(request.sourceTabId, request.discordTabId);
+        case 'start_source_sync':
+            return startSourceSync(request.sourceTabId, request.discordTabId);
+        case 'stop_source_sync':
+            await stopSourceSync(request.sourceTabId, request.discordTabId);
 
             return null;
-        case 'update_options':
-            return handleUpdateOptions(request.sourceTabId, request.options);
+        case 'update_source_sync_options':
+            return handleUpdateSourceSyncOptions(
+                request.sourceTabId,
+                request.options,
+            );
+        case 'get_manual_sync':
+            return getManualSyncInformation(request.tabId);
+        case 'start_manual_sync':
+            return startManualSync(request.discordTabId);
+        case 'stop_manual_sync':
+            await stopManualSync(request.discordTabId);
+
+            return null;
+        case 'update_manual_sync':
+            return updateManualSync(request.discordTabId, request.update);
     }
 }
 
@@ -306,6 +364,10 @@ function run() {
             void unregisterTabForNavigation(tabId, changeInfo.url);
         }
     });
+
+    setInterval(() => {
+        void tickManualSyncs();
+    }, MANUAL_SYNC_TICK_MS);
 }
 
 run();

@@ -17,12 +17,16 @@ import type {
     DiscordTabEntry,
     DiscordTabInformation,
     DiscordTabReport,
+    ManualSyncEntry,
+    ManualSyncInformation,
+    ManualSyncUpdate,
     RegistryState,
+    SourceSyncOptions,
     SourceTabEntry,
     SourceTabInformation,
     SourceTabInformationValid,
     SourceTabReport,
-    SyncOptions,
+    SyncOwner,
     TabEntry,
     TabStatus,
 } from '../types';
@@ -30,7 +34,7 @@ import { isSourceId } from './sources';
 
 const REGISTRY_KEY = 'tabRegistry';
 
-let state: RegistryState = { tabs: {}, syncSessions: {} };
+let state: RegistryState = { tabs: {}, syncSessions: {}, manualSyncs: {} };
 
 /**
  * Playback timestamps change about four times a second, so they are kept in
@@ -104,13 +108,29 @@ function isRegistryState(value: unknown): value is RegistryState {
         return false;
     }
 
+    const manualSyncs = value.manualSyncs ?? {};
+
+    if (!isRecord(manualSyncs)) {
+        return false;
+    }
+
     return (
         Object.values(value.tabs).every(isTabEntry) &&
         Object.values(value.syncSessions).every(
             (tabIds) =>
                 Array.isArray(tabIds) &&
                 tabIds.every((tabId) => typeof tabId === 'number'),
-        )
+        ) &&
+        Object.values(manualSyncs).every(isManualSyncEntry)
+    );
+}
+
+function isManualSyncEntry(value: unknown): value is ManualSyncEntry {
+    return (
+        isRecord(value) &&
+        typeof value.currentDateTime === 'string' &&
+        typeof value.anchorRealTime === 'number' &&
+        typeof value.isPaused === 'boolean'
     );
 }
 
@@ -142,8 +162,9 @@ async function pruneDeadTabs(): Promise<void> {
         }
 
         delete state.tabs[tabIdKey];
-        dropSyncSessions(entry.tabId);
-        removeDiscordTabFromSessions(entry.tabId);
+        dropSourceSyncSessions(entry.tabId);
+        removeDiscordTabFromSourceSyncSessions(entry.tabId);
+        delete state.manualSyncs[String(entry.tabId)];
         latestTimestamps.delete(entry.tabId);
         changed = true;
     }
@@ -165,6 +186,8 @@ const ready: Promise<void> = chrome.storage.session
 
         if (isRegistryState(stored)) {
             state = stored;
+            // Normalize a snapshot that predates manual syncs.
+            state.manualSyncs ??= {};
         }
     })
     .then(pruneDeadTabs)
@@ -207,6 +230,30 @@ function discordEntry(tabId: number): DiscordTabEntry | null {
     return entry?.type === 'discord' ? entry : null;
 }
 
+function findSyncOwner(discordTabId: number): SyncOwner {
+    if (state.manualSyncs[String(discordTabId)]) {
+        return { kind: 'manual' };
+    }
+
+    const sourceTabId = findSourceTabIdForDiscordTab(discordTabId);
+
+    return sourceTabId === null ? null : { kind: 'source', sourceTabId };
+}
+
+function isOwnedByAnother(discordTabId: number, self: SyncOwner): boolean {
+    const owner = findSyncOwner(discordTabId);
+
+    if (owner === null) {
+        return false;
+    }
+
+    if (owner.kind === 'source' && self?.kind === 'source') {
+        return owner.sourceTabId !== self.sourceTabId;
+    }
+
+    return owner.kind !== self?.kind;
+}
+
 /** `/channels/{guild}/{channel}` - a thread id is not part of the identity. */
 function channelKey(url: string): string {
     try {
@@ -232,15 +279,15 @@ function findSourceTabIdForDiscordTab(discordTabId: number): number | null {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Sync session bookkeeping (in-memory, called inside `mutate`)                */
+/* Source sync session bookkeeping (in-memory, called inside `mutate`)         */
 /* -------------------------------------------------------------------------- */
 
-function dropSyncSessions(sourceTabId: number): void {
+function dropSourceSyncSessions(sourceTabId: number): void {
     delete state.syncSessions[String(sourceTabId)];
     latestTimestamps.delete(sourceTabId);
 }
 
-function removeDiscordTabFromSessions(discordTabId: number): void {
+function removeDiscordTabFromSourceSyncSessions(discordTabId: number): void {
     for (const [sourceTabIdKey, discordTabIds] of Object.entries(
         state.syncSessions,
     )) {
@@ -303,7 +350,7 @@ export async function recordSourceTab(
             previousKey !== null && nextKey !== null && previousKey !== nextKey;
 
         if (leftActive || changedVideo) {
-            dropSyncSessions(tabId);
+            dropSourceSyncSessions(tabId);
         }
     });
 }
@@ -326,7 +373,8 @@ export async function recordDiscordTab(
             channelKey(existing.url) !== channelKey(report.url);
 
         if (changedChannel || report.status !== 'active') {
-            removeDiscordTabFromSessions(tabId);
+            removeDiscordTabFromSourceSyncSessions(tabId);
+            delete state.manualSyncs[String(tabId)];
         }
     });
 }
@@ -353,8 +401,9 @@ export async function unregisterTab(tabId: number): Promise<void> {
 
         delete state.tabs[String(tabId)];
         latestTimestamps.delete(tabId);
-        dropSyncSessions(tabId);
-        removeDiscordTabFromSessions(tabId);
+        dropSourceSyncSessions(tabId);
+        removeDiscordTabFromSourceSyncSessions(tabId);
+        delete state.manualSyncs[String(tabId)];
     });
 }
 
@@ -412,7 +461,7 @@ export async function unregisterTabForNavigation(
     await unregisterTab(tabId);
 }
 
-export async function startSync(
+export async function startSourceSync(
     sourceTabId: number,
     discordTabId: number,
 ): Promise<boolean> {
@@ -427,16 +476,11 @@ export async function startSync(
             return false;
         }
 
-        const existingSourceTabId = findSourceTabIdForDiscordTab(discordTabId);
-
-        if (
-            existingSourceTabId !== null &&
-            existingSourceTabId !== sourceTabId
-        ) {
+        if (isOwnedByAnother(discordTabId, { kind: 'source', sourceTabId })) {
             return false;
         }
 
-        removeDiscordTabFromSessions(discordTabId);
+        removeDiscordTabFromSourceSyncSessions(discordTabId);
 
         const key = String(sourceTabId);
         const targetTabIds = state.syncSessions[key] ?? [];
@@ -451,7 +495,7 @@ export async function startSync(
     });
 }
 
-export async function stopSync(
+export async function stopSourceSync(
     sourceTabId: number,
     discordTabId: number,
 ): Promise<void> {
@@ -476,9 +520,9 @@ export async function stopSync(
 }
 
 /** Returns the offset the content script should be using, if it is known. */
-export async function updateOptions(
+export async function updateSourceSyncOptions(
     sourceTabId: number,
-    options: Partial<SyncOptions>,
+    options: Partial<SourceSyncOptions>,
 ): Promise<number | null> {
     return mutate(() => {
         const entry = sourceEntry(sourceTabId);
@@ -497,6 +541,125 @@ export async function updateOptions(
 
         return entry.offset;
     });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Manual sync                                                                */
+/* -------------------------------------------------------------------------- */
+
+function currentManualTimestamp(entry: ManualSyncEntry, now: number): string {
+    if (entry.isPaused) {
+        return entry.currentDateTime;
+    }
+
+    const base = new Date(entry.currentDateTime).getTime();
+
+    return new Date(base + (now - entry.anchorRealTime)).toISOString();
+}
+
+function toManualSyncInformation(
+    entry: ManualSyncEntry,
+    now: number,
+): ManualSyncInformation {
+    return {
+        currentDateTime: currentManualTimestamp(entry, now),
+        isPaused: entry.isPaused,
+    };
+}
+
+export async function startManualSync(discordTabId: number): Promise<boolean> {
+    return mutate(() => {
+        if (discordEntry(discordTabId)?.status !== 'active') {
+            return false;
+        }
+
+        if (isOwnedByAnother(discordTabId, { kind: 'manual' })) {
+            return false;
+        }
+
+        if (state.manualSyncs[String(discordTabId)]) {
+            return true;
+        }
+
+        const now = Date.now();
+
+        state.manualSyncs[String(discordTabId)] = {
+            currentDateTime: new Date(now).toISOString(),
+            anchorRealTime: now,
+            isPaused: true,
+        };
+
+        return true;
+    });
+}
+
+export async function stopManualSync(discordTabId: number): Promise<void> {
+    await mutate(() => {
+        delete state.manualSyncs[String(discordTabId)];
+    });
+}
+
+export async function updateManualSync(
+    discordTabId: number,
+    update: ManualSyncUpdate,
+): Promise<ManualSyncInformation | null> {
+    return mutate(() => {
+        const entry = state.manualSyncs[String(discordTabId)];
+
+        if (!entry) {
+            return null;
+        }
+
+        const now = Date.now();
+
+        if (update.currentDateTime !== undefined) {
+            entry.currentDateTime = update.currentDateTime;
+            entry.anchorRealTime = now;
+        }
+
+        if (
+            update.isPaused !== undefined &&
+            update.isPaused !== entry.isPaused
+        ) {
+            if (update.isPaused) {
+                // Freeze the virtual clock where it currently is.
+                entry.currentDateTime = currentManualTimestamp(entry, now);
+                entry.anchorRealTime = now;
+                entry.isPaused = true;
+            } else {
+                // Resume from the frozen position.
+                entry.anchorRealTime = now;
+                entry.isPaused = false;
+            }
+        }
+
+        return toManualSyncInformation(entry, now);
+    });
+}
+
+export async function getManualSyncInformation(
+    tabId: number,
+): Promise<ManualSyncInformation | null> {
+    await ready;
+
+    const entry = state.manualSyncs[String(tabId)];
+
+    return entry ? toManualSyncInformation(entry, Date.now()) : null;
+}
+
+export async function getActiveManualSyncTargets(): Promise<
+    Array<{ tabId: number; timestamp: string }>
+> {
+    await ready;
+
+    const now = Date.now();
+
+    return Object.entries(state.manualSyncs)
+        .filter(([, entry]) => !entry.isPaused)
+        .map(([tabIdKey, entry]) => ({
+            tabId: Number(tabIdKey),
+            timestamp: currentManualTimestamp(entry, now),
+        }));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -561,7 +724,7 @@ export async function getDiscordTabs(): Promise<DiscordTab[]> {
             error: entry.error,
             channelName: entry.channelName as string,
             serverName: entry.serverName,
-            syncingSourceTabId: findSourceTabIdForDiscordTab(entry.tabId),
+            syncOwner: findSyncOwner(entry.tabId),
         }));
 }
 
@@ -579,12 +742,12 @@ export async function getDiscordTabInformation(
     return {
         id: tabId,
         channelName: discord.channelName,
-        syncingSourceTabId: findSourceTabIdForDiscordTab(tabId),
+        syncOwner: findSyncOwner(tabId),
     };
 }
 
 /** Discord tabs that should follow this source tab right now. */
-export async function getActiveSyncTargetTabIds(
+export async function getActiveSourceSyncTargetTabIds(
     sourceTabId: number,
 ): Promise<number[]> {
     await ready;

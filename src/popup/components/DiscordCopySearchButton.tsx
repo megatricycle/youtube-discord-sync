@@ -5,8 +5,9 @@ import { getPlaybackTimestamp } from '../utils/chrome';
 import { Button } from './Button';
 
 type DiscordCopySearchButtonProps = {
-    tabId: number;
     channelName: string | null;
+    tabId?: number;
+    timestamp?: string | null;
 };
 
 const FEEDBACK_MS = 1500;
@@ -37,14 +38,19 @@ function discordSearchQuery(
 
 export function DiscordCopySearchButton({
     tabId,
+    timestamp: timestampProp,
     channelName,
 }: DiscordCopySearchButtonProps) {
     const [status, setStatus] = useState<CopyStatus>('idle');
 
-    const { data: timestamp } = useQuery({
+    const { data: queriedTimestamp } = useQuery({
         queryKey: ['playbackTimestamp', tabId],
-        queryFn: () => getPlaybackTimestamp(tabId),
+        queryFn: () => getPlaybackTimestamp(tabId!),
+        enabled: tabId !== undefined,
     });
+
+    const timestamp =
+        timestampProp !== undefined ? timestampProp : queriedTimestamp;
 
     const query =
         timestamp === null || timestamp === undefined

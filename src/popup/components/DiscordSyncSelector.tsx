@@ -1,6 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FaClock } from 'react-icons/fa';
 import type { SourceTabInformationValid } from '../../types';
-import { getSourceTabs, startSync } from '../utils/chrome';
+import {
+    getSourceTabs,
+    startManualSync,
+    startSourceSync,
+} from '../utils/chrome';
 import { NO_SOURCE_GUIDANCE, SOURCE_DESCRIPTORS } from '../utils/sources';
 import { TAB_INFORMATION_REFETCH_MS } from '../utils/tabInformation';
 import { GenericMessagePage } from './GenericMessagePage';
@@ -31,7 +36,7 @@ export function DiscordSyncSelector({
     });
 
     function handleSync(sourceTabId: number) {
-        void startSync(sourceTabId, discordTabId).then(() => {
+        void startSourceSync(sourceTabId, discordTabId).then(() => {
             queryClient.invalidateQueries({
                 queryKey: ['discordTabInformation'],
             });
@@ -43,6 +48,15 @@ export function DiscordSyncSelector({
         });
     }
 
+    function handleManualSync() {
+        void startManualSync(discordTabId).then(() => {
+            queryClient.invalidateQueries({
+                queryKey: ['discordTabInformation'],
+            });
+            queryClient.invalidateQueries({ queryKey: ['manualSync'] });
+        });
+    }
+
     if (isLoading || !sourceTabs) {
         return <Loading />;
     }
@@ -50,7 +64,14 @@ export function DiscordSyncSelector({
     if (!sourceTabs.length) {
         return (
             <GenericMessagePage>
-                <p>{NO_SOURCE_GUIDANCE}</p>
+                <p className="mb-4">{NO_SOURCE_GUIDANCE}</p>
+                <button
+                    type="button"
+                    className="p-1 cursor-pointer font-bold text-blue-400 hover:text-blue-300"
+                    onClick={handleManualSync}
+                >
+                    ...or sync manually
+                </button>
             </GenericMessagePage>
         );
     }
@@ -77,6 +98,16 @@ export function DiscordSyncSelector({
                                 onClick={() => handleSync(sourceTab.id)}
                             />
                         ))}
+                        <SyncListItem
+                            icon={
+                                <span className="flex size-4 shrink-0 items-center justify-center">
+                                    <FaClock aria-hidden className="size-3" />
+                                </span>
+                            }
+                            label="Sync manually"
+                            showSyncStatus={false}
+                            onClick={handleManualSync}
+                        />
                     </div>
                 </div>
             </div>

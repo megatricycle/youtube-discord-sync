@@ -10,6 +10,7 @@ import {
     defaultSpwnDocuments,
     dispatchTimeUpdate,
     expectLatestChatVisibility,
+    getManualSyncTimestamp,
     getSourceTimestamp,
     getYoutubeTimestamp,
     launchExtension,
@@ -1325,4 +1326,98 @@ test('shows an error when fetching Discord tab information fails', async () => {
     await popup
         .getByText('Something went wrong. Please refresh the page.')
         .waitFor({ state: 'visible' });
+});
+
+test('starts, plays, pauses and stops a manual sync from a Discord tab', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+
+    // with no source tabs, the empty state still offers a manual clock
+    await discordPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup.getByText(NO_SOURCE_GUIDANCE).waitFor({ state: 'visible' });
+    await popup.getByRole('button', { name: /or sync manually/i }).click();
+
+    // the manual page shows the channel and a prefilled clock
+    await popup.getByText('Discord Time Machine').waitFor({ state: 'visible' });
+    await popup.getByText(CHANNELS[0]).waitFor({ state: 'visible' });
+    const input = popup.locator('#manual-sync-datetime');
+    await expect
+        .poll(() => input.inputValue(), { timeout: 10_000 })
+        .not.toBe('');
+
+    // it opens paused, so the time can be edited
+    await popup
+        .locator('button[aria-label="Resume syncing"]')
+        .waitFor({ state: 'visible' });
+    await input.fill('2024-01-01T12:00:00');
+    await expect.poll(() => input.inputValue()).toContain('2024-01-01T12:00');
+
+    // play: the button flips and the background clock starts advancing
+    await popup.locator('button[aria-label="Resume syncing"]').click();
+    await popup
+        .locator('button[aria-label="Pause syncing"]')
+        .waitFor({ state: 'visible' });
+    const before = await getManualSyncTimestamp(serviceWorker, discordPage);
+    await popup.waitForTimeout(1500);
+    const after = await getManualSyncTimestamp(serviceWorker, discordPage);
+    expect(before).not.toBeNull();
+    expect(after).not.toBe(before);
+
+    // pause: the clock freezes and becomes editable again
+    await popup.locator('button[aria-label="Pause syncing"]').click();
+    await popup
+        .locator('button[aria-label="Resume syncing"]')
+        .waitFor({ state: 'visible' });
+
+    // stop: back to the selector's empty state
+    await popup.getByRole('button', { name: /Stop syncing/i }).click();
+    await popup.getByText(NO_SOURCE_GUIDANCE).waitFor({ state: 'visible' });
+    expect(await popup.getByText('Sync with').count()).toBe(0);
+});
+
+test('a manually synced Discord tab cannot be selected by a source tab', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    const youtubePage = await createYouTubePage(youtubeFinishedFixture);
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+    await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
+
+    // start a manual sync from the Discord popup
+    await discordPage.bringToFront();
+    const discordPopup = await openPopup(serviceWorker);
+    await discordPopup.getByText('Sync with').waitFor({ state: 'visible' });
+    await discordPopup.getByRole('button', { name: /Sync manually/i }).click();
+    await discordPopup
+        .getByRole('button', { name: /Stop syncing/i })
+        .waitFor({ state: 'visible' });
+
+    // the source tab's popup shows the channel as busy and unselectable
+    await youtubePage.bringToFront();
+    const youtubePopup = await openPopup(serviceWorker);
+    await youtubePopup
+        .getByText('Fixture finished livestream')
+        .waitFor({ state: 'visible' });
+    const discordRow = youtubePopup.getByRole('button', {
+        name: new RegExp(CHANNELS[0], 'i'),
+    });
+    await expect.poll(() => discordRow.isDisabled()).toBe(true);
+    await expect.poll(() => discordRow.textContent()).toContain('Syncing');
 });

@@ -5,8 +5,8 @@ import {
     getCurrentTab,
     getDiscordTabs,
     getSourceTabInformation,
-    startSync,
-    stopSync,
+    startSourceSync,
+    stopSourceSync,
 } from '../utils/chrome';
 import { SOURCE_DESCRIPTORS } from '../utils/sources';
 import {
@@ -73,7 +73,7 @@ export function SourcePage({ source }: SourcePageProps) {
             return;
         }
 
-        void startSync(tabInformation.id, tabId).then(refresh);
+        void startSourceSync(tabInformation.id, tabId).then(refresh);
     }
 
     function handleUnsync(tabId: number) {
@@ -81,7 +81,7 @@ export function SourcePage({ source }: SourcePageProps) {
             return;
         }
 
-        void stopSync(tabInformation.id, tabId).then(refresh);
+        void stopSourceSync(tabInformation.id, tabId).then(refresh);
     }
 
     function toggleSync(tabId: number) {
@@ -147,10 +147,13 @@ export function SourcePage({ source }: SourcePageProps) {
                                     syncing={syncing}
                                     paused={tabInformation.options.isPaused}
                                     syncingElsewhere={
-                                        discordTab.syncingSourceTabId !==
-                                            null &&
-                                        discordTab.syncingSourceTabId !==
-                                            tabInformation.id
+                                        discordTab.syncOwner !== null &&
+                                        !(
+                                            discordTab.syncOwner.kind ===
+                                                'source' &&
+                                            discordTab.syncOwner.sourceTabId ===
+                                                tabInformation.id
+                                        )
                                     }
                                     disabled={discordTab.status === 'error'}
                                     onClick={() => toggleSync(discordTab.id)}

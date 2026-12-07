@@ -48,7 +48,7 @@ export type SourceId = 'youtube' | 'spwn';
  * Playback-shift options. Every source uses both: `offset` shifts its timeline
  * when positioning Discord, `isPaused` suspends the fan-out.
  */
-export type SyncOptions = {
+export type SourceSyncOptions = {
     offset: number;
     isPaused: boolean;
 };
@@ -147,12 +147,29 @@ export type DiscordTabEntry = DiscordTabReport & {
 export type TabEntry = SourceTabEntry | DiscordTabEntry;
 
 /** Source tab id -> Discord tab ids it is currently scrolling. */
-export type SyncSessions = Record<string, number[]>;
+export type SourceSyncSessions = Record<string, number[]>;
+
+export type ManualSyncEntry = {
+    currentDateTime: string;
+    anchorRealTime: number;
+    isPaused: boolean;
+};
+
+export type ManualSyncInformation = {
+    currentDateTime: string;
+    isPaused: boolean;
+};
+
+export type ManualSyncUpdate = {
+    currentDateTime?: string;
+    isPaused?: boolean;
+};
 
 /** The slice of registry state that survives a service worker restart. */
 export type RegistryState = {
     tabs: Record<string, TabEntry>;
-    syncSessions: SyncSessions;
+    syncSessions: SourceSyncSessions;
+    manualSyncs: Record<string, ManualSyncEntry>;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -196,7 +213,7 @@ export type SourceTabInformationBase = {
     status: SourceTabStatus;
     error: string | null;
     syncingDiscordTabIds: number[];
-    options: SyncOptions;
+    options: SourceSyncOptions;
 };
 
 export type YouTubeTabInformation = SourceTabInformationBase & {
@@ -241,10 +258,15 @@ export type SourceTabInformationInvalid =
     | YouTubeTabInformationInvalid
     | SpwnTabInformationInvalid;
 
+export type SyncOwner =
+    | { kind: 'source'; sourceTabId: number }
+    | { kind: 'manual' }
+    | null;
+
 export type DiscordTab = {
     id: number;
     error: string | null;
-    syncingSourceTabId: number | null;
+    syncOwner: SyncOwner;
 } & (
     | {
           status: 'active'; // available for syncing, or is already syncing
@@ -266,7 +288,7 @@ export type DiscordTab = {
 export type DiscordTabInformation = {
     id: number;
     channelName: string | null;
-    syncingSourceTabId: number | null;
+    syncOwner: SyncOwner;
 };
 
 export type PopupRequest =
@@ -276,12 +298,20 @@ export type PopupRequest =
     | { type: 'get_discord_tabs' }
     | { type: 'get_discord_tab_information'; tabId: number }
     | { type: 'get_playback_timestamp'; tabId: number }
-    | { type: 'start_sync'; sourceTabId: number; discordTabId: number }
-    | { type: 'stop_sync'; sourceTabId: number; discordTabId: number }
+    | { type: 'start_source_sync'; sourceTabId: number; discordTabId: number }
+    | { type: 'stop_source_sync'; sourceTabId: number; discordTabId: number }
     | {
-          type: 'update_options';
+          type: 'update_source_sync_options';
           sourceTabId: number;
-          options: Partial<SyncOptions>;
-      };
+          options: Partial<SourceSyncOptions>;
+      }
+    | { type: 'start_manual_sync'; discordTabId: number }
+    | { type: 'stop_manual_sync'; discordTabId: number }
+    | {
+          type: 'update_manual_sync';
+          discordTabId: number;
+          update: ManualSyncUpdate;
+      }
+    | { type: 'get_manual_sync'; tabId: number };
 
 export type PlaybackTimestampResponse = { timestamp: string | null };
