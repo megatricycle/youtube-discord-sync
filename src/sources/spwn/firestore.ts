@@ -12,6 +12,7 @@
  *
  */
 import type { SpwnMetadata } from '../../types';
+import { isRecord } from '../../shared/guards';
 
 const FIRESTORE_BASE =
     'https://firestore.googleapis.com/v1/projects/spwn-balus/databases/(default)/documents';
@@ -41,10 +42,6 @@ type FirestoreValue =
     | { mapValue: { fields?: Record<string, FirestoreValue> } };
 
 type FirestoreFields = Record<string, FirestoreValue>;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
-}
 
 /** The two SPWN player URLs that resolve to a `{eventId, vid}` pair. */
 export function parseLocation(): SpwnLocation | null {

@@ -1,20 +1,17 @@
 import type {
     ContentMessage,
-    SerializedYouTubeMetadata,
     SourceContentMessage,
     SourceOptionsResponse,
     SourceTabStatus,
     YouTubeMetadata,
     YouTubeTabReport,
 } from '../../types';
+import { isRecord } from '../../shared/guards';
+import { serializeMetadata } from '../../shared/metadata';
 
 const DEFAULT_OFFSET = 3;
 const INSPECT_DEBOUNCE_MS = 150;
 const PENDING_RETRY_MS = 1000;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
-}
 
 function isSourceContentMessage(
     request: unknown,
@@ -24,20 +21,6 @@ function isSourceContentMessage(
         request.type === 'options_updated' &&
         typeof request.offset === 'number'
     );
-}
-
-function serializeMetadata(
-    metadata: YouTubeMetadata | null,
-): SerializedYouTubeMetadata | null {
-    if (!metadata) {
-        return null;
-    }
-
-    return {
-        ...metadata,
-        startDateTime: metadata.startDateTime.toISOString(),
-        endDateTime: metadata.endDateTime.toISOString(),
-    };
 }
 
 function run(): void {

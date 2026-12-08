@@ -1,12 +1,13 @@
 import type {
     ContentMessage,
-    SerializedSpwnMetadata,
     SourceContentMessage,
     SourceOptionsResponse,
     SourceTabStatus,
     SpwnMetadata,
     SpwnTabReport,
 } from '../../types';
+import { isRecord } from '../../shared/guards';
+import { serializeMetadata } from '../../shared/metadata';
 import {
     TransientSpwnError,
     fetchSpwnMetadata,
@@ -26,10 +27,6 @@ const PENDING_RETRY_MS = 1000;
 const ARCHIVE_RECHECK_MS = 30_000;
 const TRANSIENT_RETRY_DELAYS_MS = [1000, 2000, 4000];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
-}
-
 function isSourceContentMessage(
     request: unknown,
 ): request is SourceContentMessage {
@@ -38,20 +35,6 @@ function isSourceContentMessage(
         request.type === 'options_updated' &&
         typeof request.offset === 'number'
     );
-}
-
-function serializeMetadata(
-    metadata: SpwnMetadata | null,
-): SerializedSpwnMetadata | null {
-    if (!metadata) {
-        return null;
-    }
-
-    return {
-        ...metadata,
-        startDateTime: metadata.startDateTime.toISOString(),
-        endDateTime: metadata.endDateTime.toISOString(),
-    };
 }
 
 function sleep(ms: number): Promise<void> {
