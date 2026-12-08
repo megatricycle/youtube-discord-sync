@@ -43,10 +43,6 @@
     }
 }
 
-.react-tooltip {
-    max-width: 200px;
-}
-
 hr {
     border-color: var(--color-divider);
     opacity: 0.2;
