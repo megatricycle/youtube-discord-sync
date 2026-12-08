@@ -1,43 +1,40 @@
 import type {
-    ContentMessage,
-    SourceContentMessage,
-    SourceOptionsResponse,
     SourceTabStatus,
     YouTubeMetadata,
     YouTubeTabReport,
 } from '../../types';
 import { isRecord } from '../../shared/guards';
 import { serializeMetadata } from '../../shared/metadata';
+import {
+    createInspectionGate,
+    createPendingRetry,
+    createReporter,
+    createVideoInstrumenter,
+    listenForOffsetUpdates,
+    startInspectionLoop,
+} from '../scaffold';
 
 const DEFAULT_OFFSET = 3;
-const INSPECT_DEBOUNCE_MS = 150;
-const PENDING_RETRY_MS = 1000;
-
-function isSourceContentMessage(
-    request: unknown,
-): request is SourceContentMessage {
-    return (
-        isRecord(request) &&
-        request.type === 'options_updated' &&
-        typeof request.offset === 'number'
-    );
-}
 
 function run(): void {
     let offset = DEFAULT_OFFSET;
     let metadata: YouTubeMetadata | null = null;
     let status: SourceTabStatus = 'pending';
     let error: string | null = null;
-    let lastReport: string | null = null;
-    let lastReportedTimestamp: string | null = null;
 
     let videoStreamElement: HTMLVideoElement | null = null;
-    const instrumentedVideos = new WeakSet<HTMLVideoElement>();
 
-    let lastInspectedHref: string | null = null;
-    let lastInspectedSignature: string | null = null;
-    let inspectTimer: ReturnType<typeof setTimeout> | null = null;
-    let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+    const reporter = createReporter<YouTubeTabReport>({
+        buildReport: () => ({
+            type: 'youtube',
+            status,
+            error,
+            metadata: serializeMetadata(metadata),
+            offset,
+            itemKey: itemKey(),
+        }),
+        getTimestamp,
+    });
 
     function getTimestamp(): string | null {
         if (!videoStreamElement || !metadata) {
@@ -72,74 +69,14 @@ function run(): void {
         return timestamp.toISOString();
     }
 
-    function report(timestamp: string | null): void {
-        const report: YouTubeTabReport = {
-            type: 'youtube',
-            status,
-            error,
-            metadata: serializeMetadata(metadata),
-            offset,
-            itemKey: itemKey(),
-        };
-        const serialized = JSON.stringify(report);
+    const instrumentVideo = createVideoInstrumenter(reporter.sendTimestamp);
 
-        if (serialized === lastReport && timestamp === lastReportedTimestamp) {
-            return;
-        }
+    const pendingRetry = createPendingRetry({
+        isPending: () => status === 'pending',
+        recheck: () => inspect(true),
+    });
 
-        lastReport = serialized;
-        lastReportedTimestamp = timestamp;
-
-        void chrome.runtime
-            .sendMessage({
-                type: 'update_source_tab',
-                report,
-                timestamp,
-            } satisfies ContentMessage)
-            .catch(() => undefined);
-    }
-
-    function sendTimestamp(): void {
-        void chrome.runtime
-            .sendMessage({
-                type: 'video_timeupdate',
-                timestamp: getTimestamp(),
-            } satisfies ContentMessage)
-            .catch(() => undefined);
-    }
-
-    function instrumentVideo(element: HTMLVideoElement | null): void {
-        if (!element || instrumentedVideos.has(element)) {
-            return;
-        }
-
-        instrumentedVideos.add(element);
-        element.addEventListener('timeupdate', sendTimestamp);
-    }
-
-    function stopPendingRetries(): void {
-        if (pendingTimer === null) {
-            return;
-        }
-
-        clearTimeout(pendingTimer);
-        pendingTimer = null;
-    }
-
-    function retryWhilePending(): void {
-        if (pendingTimer !== null) {
-            return;
-        }
-
-        pendingTimer = setTimeout(() => {
-            pendingTimer = null;
-            inspect(true);
-
-            if (status === 'pending') {
-                retryWhilePending();
-            }
-        }, PENDING_RETRY_MS);
-    }
+    const gate = createInspectionGate();
 
     /**
      * Recomputes the tab's state from the live DOM. This is the only place that
@@ -151,30 +88,26 @@ function run(): void {
         const href = location.href;
         const source = microformatSource();
         const video = document.querySelector<HTMLVideoElement>('.video-stream');
-        const videoReplaced = video !== videoStreamElement;
         const signature = `${href}\n${source ?? ''}`;
 
-        if (!force && !videoReplaced && signature === lastInspectedSignature) {
+        if (gate.isRedundant(signature, force, video !== videoStreamElement)) {
             return;
         }
 
-        lastInspectedSignature = signature;
+        gate.markInspected(signature);
         videoStreamElement = video;
         instrumentVideo(video);
 
-        if (href !== lastInspectedHref) {
-            lastInspectedHref = href;
-            // Reports are deduplicated by content, so a URL change has to be
-            // able to produce a new one even when nothing else moved.
-            lastReport = null;
+        if (gate.hrefChanged(href)) {
+            reporter.invalidate();
         }
 
         if (!isWatchUrl(location.pathname)) {
             metadata = null;
             status = 'invalid';
             error = null;
-            stopPendingRetries();
-            report(null);
+            pendingRetry.stop();
+            reporter.report(null);
 
             return;
         }
@@ -186,103 +119,50 @@ function run(): void {
                 metadata = result.metadata;
                 status = 'active';
                 error = null;
-                stopPendingRetries();
+                pendingRetry.stop();
                 break;
             case 'not-a-vod':
                 metadata = null;
                 status = 'invalid';
                 error = null;
-                stopPendingRetries();
+                pendingRetry.stop();
                 break;
             case 'not-yet':
                 metadata = null;
                 status = 'pending';
                 error = null;
-                retryWhilePending();
+                pendingRetry.start();
                 break;
             case 'malformed':
                 metadata = null;
                 status = 'error';
                 error = result.message;
-                stopPendingRetries();
+                pendingRetry.stop();
                 break;
         }
 
-        report(getTimestamp());
+        reporter.report(getTimestamp());
     }
 
-    function scheduleInspect(): void {
-        if (inspectTimer !== null) {
-            return;
-        }
-
-        inspectTimer = setTimeout(() => {
-            inspectTimer = null;
-            inspect();
-        }, INSPECT_DEBOUNCE_MS);
-    }
-
-    chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
-        if (!isSourceContentMessage(request)) {
-            return false;
-        }
-
-        offset = request.offset;
-
-        // The response carries the recalculated timestamp so the background can
-        // cache it before the popup refetches.
-        sendResponse({
-            timestamp: getTimestamp(),
-        } satisfies SourceOptionsResponse);
-
-        return false;
+    listenForOffsetUpdates({
+        setOffset: (nextOffset) => {
+            offset = nextOffset;
+        },
+        getTimestamp,
     });
 
-    window.addEventListener('pagehide', () => {
-        stopPendingRetries();
-
-        if (inspectTimer !== null) {
-            clearTimeout(inspectTimer);
-            inspectTimer = null;
-        }
-
-        void chrome.runtime
-            .sendMessage({ type: 'unregister_tab' } satisfies ContentMessage)
-            .catch(() => undefined);
+    startInspectionLoop({
+        inspect,
+        // YouTube navigates with `pushState`, which never reaches
+        // `chrome.tabs.onUpdated`. `yt-navigate-finish` is the signal that a
+        // watch page appeared or changed without the document reloading.
+        navigationEvents: ['yt-navigate-finish'],
+        onDocumentHidden: pendingRetry.stop,
+        onDocumentRestored: () => {
+            reporter.invalidate();
+            gate.reset();
+        },
     });
-
-    window.addEventListener('pageshow', (event) => {
-        if (!event.persisted) {
-            return;
-        }
-
-        // The document was frozen, so every cached decision is stale.
-        lastReport = null;
-        lastInspectedSignature = null;
-        inspect(true);
-    });
-
-    // YouTube navigates with `pushState`, which never reaches
-    // `chrome.tabs.onUpdated`. These are the signals that a watch page can
-    // appear or change without the document reloading.
-    window.addEventListener('popstate', scheduleInspect);
-    window.addEventListener('yt-navigate-finish', scheduleInspect);
-
-    // A background tab can defer creating its player until it is shown, which
-    // is a large part of why this used to fail intermittently.
-    document.addEventListener('visibilitychange', scheduleInspect);
-
-    const mutationRoot = document.documentElement;
-
-    if (mutationRoot) {
-        const observer = new MutationObserver(scheduleInspect);
-
-        observer.observe(mutationRoot, {
-            childList: true,
-            subtree: true,
-            characterData: true,
-        });
-    }
 
     inspect(true);
 }

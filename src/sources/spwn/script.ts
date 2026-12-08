@@ -1,13 +1,13 @@
-import type {
-    ContentMessage,
-    SourceContentMessage,
-    SourceOptionsResponse,
-    SourceTabStatus,
-    SpwnMetadata,
-    SpwnTabReport,
-} from '../../types';
-import { isRecord } from '../../shared/guards';
+import type { SourceTabStatus, SpwnMetadata, SpwnTabReport } from '../../types';
 import { serializeMetadata } from '../../shared/metadata';
+import {
+    createInspectionGate,
+    createPendingRetry,
+    createReporter,
+    createVideoInstrumenter,
+    listenForOffsetUpdates,
+    startInspectionLoop,
+} from '../scaffold';
 import {
     TransientSpwnError,
     fetchSpwnMetadata,
@@ -22,20 +22,8 @@ import {
  * still tune it.
  */
 const DEFAULT_OFFSET = -3;
-const INSPECT_DEBOUNCE_MS = 150;
-const PENDING_RETRY_MS = 1000;
 const ARCHIVE_RECHECK_MS = 30_000;
 const TRANSIENT_RETRY_DELAYS_MS = [1000, 2000, 4000];
-
-function isSourceContentMessage(
-    request: unknown,
-): request is SourceContentMessage {
-    return (
-        isRecord(request) &&
-        request.type === 'options_updated' &&
-        typeof request.offset === 'number'
-    );
-}
 
 function sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -53,21 +41,24 @@ function run(): void {
      */
     let itemKey: string | null = null;
 
-    let lastReport: string | null = null;
-    let lastReportedTimestamp: string | null = null;
-
     let videoStreamElement: HTMLVideoElement | null = null;
-    const instrumentedVideos = new WeakSet<HTMLVideoElement>();
-
-    let lastInspectedHref: string | null = null;
-    let lastInspectedSignature: string | null = null;
-    let inspectTimer: ReturnType<typeof setTimeout> | null = null;
-    let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 
     /** The `${eventId}:${vid}` whose metadata read has been started. */
     let loadedKey: string | null = null;
     let requestGeneration = 0;
     let abortController: AbortController | null = null;
+
+    const reporter = createReporter<SpwnTabReport>({
+        buildReport: () => ({
+            type: 'spwn',
+            status,
+            error,
+            metadata: serializeMetadata(metadata),
+            offset,
+            itemKey,
+        }),
+        getTimestamp,
+    });
 
     function getTimestamp(): string | null {
         if (!videoStreamElement || !metadata) {
@@ -91,51 +82,12 @@ function run(): void {
         return timestamp.toISOString();
     }
 
-    function report(timestamp: string | null): void {
-        const report: SpwnTabReport = {
-            type: 'spwn',
-            status,
-            error,
-            metadata: serializeMetadata(metadata),
-            offset,
-            itemKey,
-        };
-        const serialized = JSON.stringify(report);
+    const pendingRetry = createPendingRetry({
+        isPending: () => status === 'pending',
+        recheck: () => inspect(true),
+    });
 
-        if (serialized === lastReport && timestamp === lastReportedTimestamp) {
-            return;
-        }
-
-        lastReport = serialized;
-        lastReportedTimestamp = timestamp;
-
-        void chrome.runtime
-            .sendMessage({
-                type: 'update_source_tab',
-                report,
-                timestamp,
-            } satisfies ContentMessage)
-            .catch(() => undefined);
-    }
-
-    function sendTimestamp(): void {
-        void chrome.runtime
-            .sendMessage({
-                type: 'video_timeupdate',
-                timestamp: getTimestamp(),
-            } satisfies ContentMessage)
-            .catch(() => undefined);
-    }
-
-    function instrumentVideo(element: HTMLVideoElement | null): void {
-        if (!element || instrumentedVideos.has(element)) {
-            return;
-        }
-
-        instrumentedVideos.add(element);
-        element.addEventListener('timeupdate', sendTimestamp);
-        element.addEventListener('durationchange', scheduleInspect);
-    }
+    const gate = createInspectionGate();
 
     /** The visible video.js player wins over hidden/stale players. */
     function findVideoElement(): HTMLVideoElement | null {
@@ -154,30 +106,6 @@ function run(): void {
         }
 
         return document.querySelector('video');
-    }
-
-    function stopPendingRetries(): void {
-        if (pendingTimer === null) {
-            return;
-        }
-
-        clearTimeout(pendingTimer);
-        pendingTimer = null;
-    }
-
-    function retryWhilePending(): void {
-        if (pendingTimer !== null) {
-            return;
-        }
-
-        pendingTimer = setTimeout(() => {
-            pendingTimer = null;
-            inspect(true);
-
-            if (status === 'pending') {
-                retryWhilePending();
-            }
-        }, PENDING_RETRY_MS);
     }
 
     async function loadMetadata(locationInfo: SpwnLocation): Promise<void> {
@@ -215,24 +143,24 @@ function run(): void {
                         itemKey = result.itemKey;
                         status = 'active';
                         error = null;
-                        stopPendingRetries();
+                        pendingRetry.stop();
                         break;
                     case 'not-a-vod':
                         metadata = null;
                         status = 'invalid';
                         error = null;
-                        stopPendingRetries();
+                        pendingRetry.stop();
                         break;
                     case 'malformed':
                         metadata = null;
                         status = 'error';
                         error = result.message;
-                        stopPendingRetries();
+                        pendingRetry.stop();
                         break;
                 }
 
-                lastReport = null;
-                report(getTimestamp());
+                reporter.invalidate();
+                reporter.report(getTimestamp());
 
                 return;
             } catch (caught) {
@@ -252,9 +180,9 @@ function run(): void {
                 error =
                     caught instanceof Error ? caught.message : String(caught);
                 abortController = null;
-                stopPendingRetries();
-                lastReport = null;
-                report(null);
+                pendingRetry.stop();
+                reporter.invalidate();
+                reporter.report(null);
 
                 return;
             }
@@ -268,9 +196,9 @@ function run(): void {
         status = 'error';
         error = 'Could not read SPWN stream metadata.';
         abortController = null;
-        stopPendingRetries();
-        lastReport = null;
-        report(null);
+        pendingRetry.stop();
+        reporter.invalidate();
+        reporter.report(null);
     }
 
     /**
@@ -282,31 +210,27 @@ function run(): void {
         const href = location.href;
         const locationInfo = parseLocation();
         const video = findVideoElement();
-        const videoReplaced = video !== videoStreamElement;
         const signature = `${href}\n${locationInfo?.eventId ?? ''}:${
             locationInfo?.vid ?? ''
         }`;
 
-        if (!force && !videoReplaced && signature === lastInspectedSignature) {
+        if (gate.isRedundant(signature, force, video !== videoStreamElement)) {
             return;
         }
 
-        lastInspectedSignature = signature;
+        gate.markInspected(signature);
         videoStreamElement = video;
         instrumentVideo(video);
 
-        if (href !== lastInspectedHref) {
-            lastInspectedHref = href;
-            // Reports are deduplicated by content, so a URL change has to be
-            // able to produce a new one even when nothing else moved.
-            lastReport = null;
+        if (gate.hrefChanged(href)) {
+            reporter.invalidate();
             abortController?.abort();
             abortController = null;
             loadedKey = null;
             metadata = null;
             status = 'pending';
             error = null;
-            stopPendingRetries();
+            pendingRetry.stop();
         }
 
         if (!locationInfo) {
@@ -316,14 +240,14 @@ function run(): void {
                 // The event page adds `vid` itself once it has picked a stream.
                 status = 'pending';
                 error = null;
-                retryWhilePending();
+                pendingRetry.start();
             } else {
                 status = 'invalid';
                 error = null;
-                stopPendingRetries();
+                pendingRetry.stop();
             }
 
-            report(null);
+            reporter.report(null);
 
             return;
         }
@@ -333,7 +257,7 @@ function run(): void {
         if (loadedKey === key) {
             // Metadata is already known, in flight, or failed for this URL.
             // The 30s re-check clears `loadedKey` to force a retry.
-            report(getTimestamp());
+            reporter.report(getTimestamp());
 
             return;
         }
@@ -343,83 +267,39 @@ function run(): void {
         loadedKey = key;
         void loadMetadata(locationInfo);
 
-        report(null);
+        reporter.report(null);
     }
 
-    function scheduleInspect(): void {
-        if (inspectTimer !== null) {
-            return;
-        }
-
-        inspectTimer = setTimeout(() => {
-            inspectTimer = null;
-            inspect();
-        }, INSPECT_DEBOUNCE_MS);
-    }
-
-    chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
-        if (!isSourceContentMessage(request)) {
-            return false;
-        }
-
-        offset = request.offset;
-
-        // The response carries the recalculated timestamp so the background can
-        // cache it before the popup refetches.
-        sendResponse({
-            timestamp: getTimestamp(),
-        } satisfies SourceOptionsResponse);
-
-        return false;
+    listenForOffsetUpdates({
+        setOffset: (nextOffset) => {
+            offset = nextOffset;
+        },
+        getTimestamp,
     });
 
-    window.addEventListener('pagehide', () => {
-        stopPendingRetries();
-        abortController?.abort();
-
-        if (inspectTimer !== null) {
-            clearTimeout(inspectTimer);
-            inspectTimer = null;
-        }
-
-        void chrome.runtime
-            .sendMessage({ type: 'unregister_tab' } satisfies ContentMessage)
-            .catch(() => undefined);
+    const { scheduleInspect } = startInspectionLoop({
+        inspect,
+        onDocumentHidden: () => {
+            pendingRetry.stop();
+            abortController?.abort();
+        },
+        onDocumentRestored: () => {
+            // Every cached decision is stale after a document restore. A known
+            // `itemKey` is kept, though: it is what makes a group change
+            // detectable.
+            reporter.invalidate();
+            gate.reset();
+            loadedKey = null;
+            metadata = null;
+            status = 'pending';
+            abortController?.abort();
+            abortController = null;
+        },
     });
 
-    window.addEventListener('pageshow', (event) => {
-        if (!event.persisted) {
-            return;
-        }
-
-        // The document was frozen, so every cached decision is stale. Keep a
-        // known `itemKey`, though: it is what makes a group change detectable.
-        lastReport = null;
-        lastInspectedSignature = null;
-        lastInspectedHref = null;
-        loadedKey = null;
-        metadata = null;
-        status = 'pending';
-        abortController?.abort();
-        abortController = null;
-        inspect(true);
+    const instrumentVideo = createVideoInstrumenter(reporter.sendTimestamp, {
+        durationchange: scheduleInspect,
     });
-
-    window.addEventListener('popstate', scheduleInspect);
-
-    document.addEventListener('visibilitychange', scheduleInspect);
-
-    const mutationRoot = document.documentElement;
-
-    if (mutationRoot) {
-        const observer = new MutationObserver(scheduleInspect);
-
-        observer.observe(mutationRoot, {
-            childList: true,
-            subtree: true,
-            characterData: true,
-        });
-    }
 
     // SPWN switches videos with `history.pushState`, which fires no event. This
     // cheap signature-guarded poll also catches a replaced player element.
