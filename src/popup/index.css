@@ -47,3 +47,11 @@ hr {
     border-color: var(--color-divider);
     opacity: 0.2;
 }
+
+input[type='datetime-local'] {
+    color-scheme: dark;
+}
+
+input[type='datetime-local']::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+}

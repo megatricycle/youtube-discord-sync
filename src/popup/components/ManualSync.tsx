@@ -142,7 +142,7 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
                 </label>
                 <input
                     id="manual-sync-datetime"
-                    className="w-full pl-8 py-2 bg-input text-lg"
+                    className="cursor-text disabled:cursor-default w-full px-4 py-2 bg-input text-lg"
                     type="datetime-local"
                     step={1}
                     value={inputValue}
