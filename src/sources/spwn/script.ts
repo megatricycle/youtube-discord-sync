@@ -1,5 +1,5 @@
-import type { SourceTabStatus, SpwnMetadata, SpwnTabReport } from '../../types';
 import { serializeMetadata } from '../../shared/metadata';
+import type { SourceTabStatus, SpwnMetadata, SpwnTabReport } from '../../types';
 import {
     createInspectionGate,
     createPendingRetry,

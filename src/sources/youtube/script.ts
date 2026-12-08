@@ -1,10 +1,10 @@
+import { isRecord } from '../../shared/guards';
+import { serializeMetadata } from '../../shared/metadata';
 import type {
     SourceTabStatus,
     YouTubeMetadata,
     YouTubeTabReport,
 } from '../../types';
-import { isRecord } from '../../shared/guards';
-import { serializeMetadata } from '../../shared/metadata';
 import {
     createInspectionGate,
     createPendingRetry,
