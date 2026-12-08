@@ -1,6 +1,9 @@
 import { getSyncBadgeTargets, onRegistryMutation } from './registry';
 
 const BADGE_TEXT = '\u25CF';
+
+// The badge APIs only accept a raw color string and the service worker has no
+// CSS, so these mirror `--color-syncing` / `--color-paused` in popup/theme.css.
 const ACTIVE_COLOR = '#34d399';
 const PAUSED_COLOR = '#a3a3a3';
 

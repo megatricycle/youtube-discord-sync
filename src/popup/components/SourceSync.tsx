@@ -51,14 +51,14 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
         <div className="shrink-0">
             <div
                 data-sync-card
-                className="w-full h-40 bg-gray-700 bg-cover bg-center relative p-4"
+                className="w-full h-40 bg-overlay bg-cover bg-center relative p-4"
                 style={{
                     backgroundImage: metadata.thumbnail
                         ? `url(${metadata.thumbnail})`
                         : undefined,
                 }}
             >
-                <div className="w-full h-full bg-[rgba(0,0,0,0.75)] absolute top-0 left-0 p-4 flex flex-col justify-between pb-4">
+                <div className="w-full h-full bg-overlay absolute top-0 left-0 p-4 flex flex-col justify-between pb-4">
                     <div className="mb-2 text-xs">
                         <p className="font-bold mb-1 line-clamp-2">
                             {metadata.title}
@@ -95,7 +95,7 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
                 <div className="flex items-center">
                     <span className="mr-2">Offset:</span>
                     <input
-                        className="w-15 py-1 px-2 mr-2 bg-[rgba(0,0,0,0.3)]"
+                        className="w-15 py-1 px-2 mr-2 bg-input"
                         type="number"
                         value={options.offset}
                         onChange={(e) =>

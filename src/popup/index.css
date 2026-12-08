@@ -1,9 +1,8 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
+@import './theme.css';
 
 @theme {
-    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-
     --animate-spin-slow: spin-slow 2s linear infinite;
     --animate-dot: dot 1.2s ease-in-out infinite;
 
@@ -29,10 +28,26 @@
     }
 }
 
+@utility scrollbar-themed {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar) var(--color-scrollbar-track);
+}
+
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-border);
+    }
+}
+
 .react-tooltip {
     max-width: 200px;
 }
 
 hr {
+    border-color: var(--color-divider);
     opacity: 0.2;
 }

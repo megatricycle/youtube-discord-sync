@@ -129,7 +129,7 @@ export function SourcePage({ source }: SourcePageProps) {
             <hr className="m-0" />
 
             {discordTabs.length ? (
-                <div className="p-4 grow overflow-auto scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950 scrollbar-gutter-auto">
+                <div className="p-4 grow overflow-auto scrollbar-themed">
                     <Header>Sync with</Header>
                     <div className="font-bold flex flex-col space-y-1 -mx-4">
                         {discordTabs.map((discordTab) => {
@@ -142,7 +142,7 @@ export function SourcePage({ source }: SourcePageProps) {
                                 <SyncListItem
                                     key={discordTab.id}
                                     icon={FaDiscord}
-                                    iconClassName="text-[#5865F2]"
+                                    iconClassName="text-brand-discord"
                                     label={discordTab.channelName ?? ''}
                                     syncing={syncing}
                                     paused={tabInformation.options.isPaused}

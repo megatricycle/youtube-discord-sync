@@ -123,7 +123,7 @@ export function Discord() {
                 <div className="font-bold flex min-w-0 items-center gap-2 text-nowrap overflow-hidden">
                     <FaDiscord
                         aria-hidden
-                        className="size-4 shrink-0 text-[#5865F2]"
+                        className="size-4 shrink-0 text-brand-discord"
                     />
                     <span className="overflow-hidden text-ellipsis">
                         {tabInformation.channelName ?? ''}

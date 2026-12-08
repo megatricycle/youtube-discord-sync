@@ -393,7 +393,7 @@ test('blocks a second source from taking over a syncing Discord tab', async () =
         .toContain('Syncing with this tab');
     // read before switching tabs: the popup re-binds to the active tab
     const currentLabelClassName = await currentLabel.className();
-    expect(currentLabelClassName).toContain('text-emerald-400');
+    expect(currentLabelClassName).toContain('text-syncing');
     const currentIcon = firstPopup.locator('[data-syncing="current"] svg');
     await expect.poll(() => currentIcon.count()).toBe(1);
     expect(await currentIcon.className()).toContain('animate-spin-slow');
@@ -410,15 +410,17 @@ test('blocks a second source from taking over a syncing Discord tab', async () =
     await expect.poll(() => blockedRow.isDisabled()).toBe(true);
     await expect.poll(() => blockedRow.textContent()).toContain('Syncing');
 
-    // the same glyph, held still and muted: motion is the only extra cue
+    // the same glyph, held still: the row's disabled styling dims it
     const otherLabel = secondPopup.locator('[data-syncing="other"]');
     await expect.poll(() => otherLabel.count()).toBe(1);
     await expect
         .poll(() => otherLabel.textContent())
         .toContain('Syncing in another tab');
+    // no color of its own: it inherits the label color and fades with the row
     const otherLabelClassName = await otherLabel.className();
-    expect(otherLabelClassName).toContain('text-white/50');
+    expect(otherLabelClassName).not.toContain('text-syncing');
     expect(otherLabelClassName).not.toBe(currentLabelClassName);
+    expect(await blockedRow.className()).toContain('disabled:opacity-50');
     const otherIcon = secondPopup.locator('[data-syncing="other"] svg');
     await expect.poll(() => otherIcon.count()).toBe(1);
     expect(await otherIcon.className()).not.toContain('animate-spin-slow');
@@ -1216,7 +1218,7 @@ test('the sync selector scrolls a long list under a fixed title bar', async () =
         .poll(() => rows.count(), { timeout: 10_000 })
         .toBe(sourceTabCount);
 
-    const titleBar = popup.locator('div.bg-indigo-950');
+    const titleBar = popup.locator('div.bg-titlebar');
     const scroller = popup.locator('[data-scroll-container]');
 
     const titleBarBefore = await titleBar.measure();

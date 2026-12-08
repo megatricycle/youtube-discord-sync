@@ -67,7 +67,7 @@ export function DiscordSyncSelector({
                 <p className="mb-4">{NO_SOURCE_GUIDANCE}</p>
                 <button
                     type="button"
-                    className="p-1 cursor-pointer font-bold text-blue-400 hover:text-blue-300"
+                    className="p-1 cursor-pointer font-bold text-link hover:text-link-hover"
                     onClick={handleManualSync}
                 >
                     ...or sync manually
@@ -80,7 +80,7 @@ export function DiscordSyncSelector({
         <div className="h-full flex flex-col">
             <TitleBar />
             <div
-                className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950 scrollbar-gutter-auto"
+                className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-themed"
                 data-scroll-container
             >
                 <div className="p-4">

@@ -142,7 +142,7 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
                 </label>
                 <input
                     id="manual-sync-datetime"
-                    className="w-full pl-8 py-2 bg-[rgba(0,0,0,0.3)] text-lg"
+                    className="w-full pl-8 py-2 bg-input text-lg"
                     type="datetime-local"
                     step={1}
                     value={inputValue}
@@ -156,7 +156,7 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
                 <div className="font-bold flex min-w-0 items-center gap-2 text-nowrap overflow-hidden shrink-0">
                     <FaDiscord
                         aria-hidden
-                        className="size-4 shrink-0 text-[#5865F2]"
+                        className="size-4 shrink-0 text-brand-discord"
                     />
                     <span className="overflow-hidden text-ellipsis">
                         {channelName ?? ''}

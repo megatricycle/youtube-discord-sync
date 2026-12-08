@@ -28,7 +28,7 @@ export function Loading({ delay = APPEAR_DELAY_MS }: LoadingProps) {
             {[0, 150, 300].map((delay) => (
                 <span
                     key={delay}
-                    className="size-2 rounded-full bg-slate-100 animate-dot"
+                    className="size-2 rounded-full bg-foreground animate-dot"
                     style={{ animationDelay: `${delay}ms` }}
                 />
             ))}

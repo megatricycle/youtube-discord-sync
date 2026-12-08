@@ -8,7 +8,7 @@ export function Button({
     return (
         <button
             className={clsx(
-                'cursor-pointer py-1 px-2 bg-gray-800 rounded-xs border border-gray-700',
+                'cursor-pointer py-1 px-2 bg-button rounded-xs border',
                 className,
             )}
             {...props}

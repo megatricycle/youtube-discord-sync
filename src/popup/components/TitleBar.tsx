@@ -9,7 +9,7 @@ export function TitleBar({ className }: TitleBarProps) {
     return (
         <div
             className={clsx(
-                'bg-indigo-950 flex items-center gap-x-2 p-4 shrink-0 border-b border-gray-700',
+                'bg-titlebar flex items-center gap-x-2 p-4 shrink-0 border-b font-title',
                 className,
             )}
         >

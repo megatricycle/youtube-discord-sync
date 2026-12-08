@@ -30,7 +30,7 @@ export function SyncListItem({
 
     return (
         <button
-            className="cursor-pointer w-full text-left px-4 py-2 flex justify-between items-center  disabled:cursor-default disabled:hover:bg-transparent disabled:[&>*:first-child]:opacity-50 hover:bg-sky-700/20 text-nowrap overflow-hidden gap-2"
+            className="cursor-pointer w-full text-left px-4 py-2 flex justify-between items-center disabled:cursor-default disabled:hover:bg-transparent disabled:opacity-50 hover:bg-highlight/20 text-nowrap overflow-hidden gap-2"
             disabled={isDisabled}
             onClick={isDisabled ? undefined : onClick}
         >
@@ -50,7 +50,7 @@ export function SyncListItem({
                 <div className="w-16 shrink-0 text-right flex justify-end">
                     {syncing && (
                         <span
-                            className="text-emerald-400 inline-flex items-center"
+                            className="text-syncing inline-flex items-center"
                             data-syncing="current"
                         >
                             <FaSyncAlt
@@ -69,7 +69,7 @@ export function SyncListItem({
                     )}
                     {syncingElsewhere && (
                         <span
-                            className="text-white/50 inline-flex items-center"
+                            className="inline-flex items-center"
                             data-syncing="other"
                         >
                             <FaSyncAlt aria-hidden className="size-3.5" />

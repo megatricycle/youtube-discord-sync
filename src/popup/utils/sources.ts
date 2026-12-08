@@ -24,14 +24,14 @@ export const SOURCE_DESCRIPTORS: Record<SourceId, SourceDescriptor> = {
     youtube: {
         label: 'YouTube',
         icon: FaYoutube,
-        iconColor: 'text-red-600',
+        iconColor: 'text-brand-youtube',
         guidance:
             'To start, go to a YouTube livestream VOD or premiere to start syncing.',
     },
     spwn: {
         label: 'SPWN',
         icon: SpwnIcon,
-        iconColor: 'text-white',
+        iconColor: 'text-brand-spwn',
         guidance: 'To start, go to a SPWN archive stream to start syncing.',
     },
 };

@@ -1,0 +1,37 @@
+@theme {
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-title: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+    /* Base surfaces */
+    --color-background: oklch(20.8% 0.042 265.755); /* slate-900 */
+    --color-foreground: oklch(96.8% 0.007 247.896); /* slate-100 */
+
+    /* Chrome */
+    --color-titlebar: oklch(25.7% 0.09 281.288); /* indigo-950 */
+    --color-border: oklch(37.3% 0.034 259.733); /* gray-700 */
+
+    /* Divider lines (`hr`) — brighter than a regular border. */
+    --color-divider: oklch(96.8% 0.007 247.896); /* slate-100 */
+    --color-button: oklch(27.8% 0.033 256.848); /* gray-800 */
+
+    /* Used with an alpha modifier, e.g. hover:bg-highlight/20. */
+    --color-highlight: oklch(50% 0.134 242.749); /* sky-700 */
+    --color-input: rgb(0 0 0 / 0.3);
+    --color-overlay: rgb(0 0 0 / 0.75);
+    --color-link: oklch(70.7% 0.165 254.624); /* blue-400 */
+    --color-link-hover: oklch(80.9% 0.105 251.813); /* blue-300 */
+
+    /* Sync status */
+    --color-syncing: #34d399; /* emerald-400 */
+    --color-paused: #a3a3a3; /* neutral-400 */
+
+    /* Brands */
+    --color-brand-discord: #5865f2;
+    --color-brand-youtube: oklch(57.7% 0.245 27.325); /* red-600 */
+    /* The SPWN logo is monochrome, so its brand color is plain white. */
+    --color-brand-spwn: #fff;
+
+    /* Scrollbars */
+    --color-scrollbar: oklch(27.9% 0.041 260.031); /* slate-800 */
+    --color-scrollbar-track: oklch(12.9% 0.042 264.695); /* slate-950 */
+}
