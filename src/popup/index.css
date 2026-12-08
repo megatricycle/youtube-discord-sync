@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
+@import '@fontsource/passion-one/700.css';
 @import './theme.css';
 
 @theme {

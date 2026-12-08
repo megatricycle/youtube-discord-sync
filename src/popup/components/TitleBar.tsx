@@ -14,7 +14,9 @@ export function TitleBar({ className }: TitleBarProps) {
             )}
         >
             <img src={logo} alt="" width={16} height={16} />
-            <span className="font-bold text-xs">Discord Time Machine</span>
+            <span className="font-bold text-base tracking-wide">
+                Discord Time Machine
+            </span>
         </div>
     );
 }

@@ -1,6 +1,6 @@
 @theme {
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-title: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-title: 'Passion One', ui-sans-serif, system-ui, sans-serif;
 
     /* Base surfaces */
     --color-background: oklch(20.8% 0.042 265.755); /* slate-900 */
