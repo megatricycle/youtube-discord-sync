@@ -11,8 +11,8 @@
         "build:spwn": "cross-env BUILD_ENTRY=spwn/script vp build",
         "build:youtube": "cross-env BUILD_ENTRY=youtube/script vp build",
         "build:popup": "cross-env BUILD_ENTRY=popup vp build",
-        "check": "cross-env VITE_CONFIG_ONLY=1 vp check",
-        "check:fix": "cross-env VITE_CONFIG_ONLY=1 vp check --fix",
+        "check": "vp check",
+        "check:fix": "vp check --fix",
         "test": "vitest run --config vitest.config.ts tests/unit",
         "test:e2e": "npm run build && vitest run --config vitest.config.ts",
         "test:e2e:slowmo": "npm run build && cross-env PLAYWRIGHT_SLOWMO=1000 vitest run --config vitest.config.ts"
