@@ -34,6 +34,11 @@ import { isSourceId } from './sources';
 
 const REGISTRY_KEY = 'tabRegistry';
 
+export type SyncBadgeTarget = {
+    tabId: number;
+    paused: boolean;
+};
+
 let state: RegistryState = { tabs: {}, syncSessions: {}, manualSyncs: {} };
 
 /**
@@ -42,6 +47,22 @@ let state: RegistryState = { tabs: {}, syncSessions: {}, manualSyncs: {} };
  * next `timeupdate` re-reports the current value within ~250ms.
  */
 const latestTimestamps = new Map<number, string | null>();
+
+const mutationListeners = new Set<() => void>();
+
+export function onRegistryMutation(listener: () => void): void {
+    mutationListeners.add(listener);
+}
+
+function notifyMutationListeners(): void {
+    for (const listener of mutationListeners) {
+        try {
+            listener();
+        } catch (error) {
+            console.error('A registry mutation listener failed', error);
+        }
+    }
+}
 
 /* -------------------------------------------------------------------------- */
 /* Validation                                                                 */
@@ -205,6 +226,7 @@ async function mutate<T>(update: () => T): Promise<T> {
     const operation = queue.then(async () => {
         result = update();
         await persist();
+        notifyMutationListeners();
     });
 
     // Keep the chain alive even if a single write fails.
@@ -744,6 +766,42 @@ export async function getDiscordTabInformation(
         channelName: discord.channelName,
         syncOwner: findSyncOwner(tabId),
     };
+}
+
+export async function getSyncBadgeTargets(): Promise<SyncBadgeTarget[]> {
+    await ready;
+
+    const targets = new Map<number, boolean>();
+
+    for (const [sourceTabIdKey, discordTabIds] of Object.entries(
+        state.syncSessions,
+    )) {
+        const sourceTabId = Number(sourceTabIdKey);
+        const source = sourceEntry(sourceTabId);
+
+        if (!source || !discordTabIds.length) {
+            continue;
+        }
+
+        targets.set(sourceTabId, source.isPaused);
+
+        for (const discordTabId of discordTabIds) {
+            // A session can name a tab that closed while the worker slept.
+            if (discordEntry(discordTabId)) {
+                targets.set(discordTabId, source.isPaused);
+            }
+        }
+    }
+
+    for (const [discordTabIdKey, entry] of Object.entries(state.manualSyncs)) {
+        const discordTabId = Number(discordTabIdKey);
+
+        if (discordEntry(discordTabId)) {
+            targets.set(discordTabId, entry.isPaused);
+        }
+    }
+
+    return [...targets].map(([tabId, paused]) => ({ tabId, paused }));
 }
 
 /** Discord tabs that should follow this source tab right now. */

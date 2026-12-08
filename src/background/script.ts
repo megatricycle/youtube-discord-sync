@@ -12,6 +12,11 @@ import type {
     TabContext,
 } from '../types';
 import {
+    forgetActionBadge,
+    refreshActionBadges,
+    startActionBadges,
+} from './badges';
+import {
     getActiveManualSyncTargets,
     getActiveSourceSyncTargetTabIds,
     getDiscordTabInformation,
@@ -331,6 +336,8 @@ async function handlePopupRequest(request: PopupRequest): Promise<unknown> {
 function run() {
     console.log('Discord Time Machine VOD service worker is running.');
 
+    startActionBadges();
+
     chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         // Fire-and-forget reports: do not keep the channel open.
         if (isContentMessage(request)) {
@@ -356,12 +363,14 @@ function run() {
     });
 
     chrome.tabs.onRemoved.addListener((tabId) => {
+        forgetActionBadge(tabId);
         void unregisterTab(tabId);
     });
 
     chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
         if (changeInfo.status === 'loading') {
             void unregisterTabForNavigation(tabId, changeInfo.url);
+            void refreshActionBadges();
         }
     });
 

@@ -42,7 +42,12 @@ type ExtensionChromeApi = {
         getURL(path: string): string;
         sendMessage<T>(message: unknown): Promise<T>;
     };
-    action: { openPopup(): Promise<void> };
+    action: {
+        openPopup(): Promise<void>;
+        getBadgeText(details: { tabId?: number }): Promise<string>;
+        getBadgeBackgroundColor(details: { tabId?: number }): Promise<number[]>;
+        getBadgeTextColor(details: { tabId?: number }): Promise<number[]>;
+    };
     scripting: {
         executeScript(options: {
             target: { tabId: number };
@@ -539,6 +544,42 @@ export async function getYoutubeTimestamp(
 
 /** Source-agnostic alias for `getYoutubeTimestamp`. */
 export const getSourceTimestamp = getYoutubeTimestamp;
+
+export type ActionBadge = {
+    /** The badge glyph; empty when no badge is shown. */
+    text: string;
+    /** RGBA background of the badge pill. */
+    background: number[];
+    /** RGBA color of the badge glyph. */
+    textColor: number[];
+};
+
+/**
+ * Reads the toolbar badge Chrome is showing for a tab.
+ *
+ * The toolbar itself is outside Playwright's page model, so the test asks the
+ * service worker which values are stored for the tab - the same state the
+ * badge renders from.
+ */
+export async function getActionBadge(
+    serviceWorker: Worker,
+    page: Page,
+): Promise<ActionBadge> {
+    const tabId = await getTabId(serviceWorker, page.url());
+
+    return serviceWorker.evaluate(async (tabId) => {
+        const extensionChrome = globalThis as typeof globalThis & {
+            chrome: ExtensionChromeApi;
+        };
+        const [text, background, textColor] = await Promise.all([
+            extensionChrome.chrome.action.getBadgeText({ tabId }),
+            extensionChrome.chrome.action.getBadgeBackgroundColor({ tabId }),
+            extensionChrome.chrome.action.getBadgeTextColor({ tabId }),
+        ]);
+
+        return { text, background, textColor };
+    }, tabId);
+}
 
 /**
  * Advances the fixture video by one second and dispatches a real

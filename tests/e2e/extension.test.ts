@@ -1,3 +1,4 @@
+import type { Page } from 'playwright';
 import { afterEach, expect, test } from 'vitest';
 import {
     cleanupExtensionTest,
@@ -10,6 +11,7 @@ import {
     defaultSpwnDocuments,
     dispatchTimeUpdate,
     expectLatestChatVisibility,
+    getActionBadge,
     getManualSyncTimestamp,
     getSourceTimestamp,
     getYoutubeTimestamp,
@@ -1420,4 +1422,96 @@ test('a manually synced Discord tab cannot be selected by a source tab', async (
     });
     await expect.poll(() => discordRow.isDisabled()).toBe(true);
     await expect.poll(() => discordRow.textContent()).toContain('Syncing');
+});
+
+test('marks every tab that takes part in a sync with the action badge', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    const youtubePage = await createYouTubePage(youtubeFinishedFixture);
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+    await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
+
+    // The badge is a solid colored pill whose glyph is the same color, so it
+    // reads as a plain dot and needs no image asset. The active color matches
+    // the popup's syncing indicator; paused is grey.
+    const ACTIVE_DOT = [52, 211, 153, 255]; // text-emerald-400
+    const PAUSED_DOT = [163, 163, 163, 255]; // text-neutral-400
+    const badge = (page: Page) => getActionBadge(serviceWorker, page);
+
+    async function expectBadge(
+        page: Page,
+        state: 'none' | 'active' | 'paused',
+    ): Promise<void> {
+        await expect
+            .poll(async () => (await badge(page)).text, { timeout: 10_000 })
+            .toBe(state === 'none' ? '' : '\u25CF');
+
+        if (state === 'none') {
+            return;
+        }
+
+        const color = state === 'active' ? ACTIVE_DOT : PAUSED_DOT;
+
+        await expect
+            .poll(async () => (await badge(page)).background, {
+                timeout: 10_000,
+            })
+            .toEqual(color);
+        await expect
+            .poll(async () => (await badge(page)).textColor, {
+                timeout: 10_000,
+            })
+            .toEqual(color);
+    }
+
+    // nothing is syncing yet
+    await expectBadge(youtubePage, 'none');
+    await expectBadge(discordPage, 'none');
+
+    // starting a sync badges both the source tab and the Discord tab it drives
+    await youtubePage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup
+        .getByRole('button', { name: new RegExp(CHANNELS[0], 'i') })
+        .click();
+    await expectBadge(youtubePage, 'active');
+    await expectBadge(discordPage, 'active');
+
+    // pausing turns the dot amber everywhere
+    await popup.locator('button[aria-label="Pause syncing"]').click();
+    await expectBadge(youtubePage, 'paused');
+    await expectBadge(discordPage, 'paused');
+
+    // resuming turns it back to green
+    await popup.locator('button[aria-label="Resume syncing"]').click();
+    await expectBadge(youtubePage, 'active');
+    await expectBadge(discordPage, 'active');
+
+    // stopping the sync clears both tabs
+    await discordPage.bringToFront();
+    const discordPopup = await openPopup(serviceWorker);
+    await discordPopup.getByRole('button', { name: /Stop syncing/i }).click();
+    await expectBadge(youtubePage, 'none');
+    await expectBadge(discordPage, 'none');
+
+    // a manual sync badges only the Discord tab, amber while it starts paused
+    await discordPopup.getByText('Sync with').waitFor({ state: 'visible' });
+    await discordPopup.getByRole('button', { name: /Sync manually/i }).click();
+    await expectBadge(discordPage, 'paused');
+    await expectBadge(youtubePage, 'none');
+
+    // resuming it goes green, stopping it clears the dot
+    await discordPopup.locator('button[aria-label="Resume syncing"]').click();
+    await expectBadge(discordPage, 'active');
+
+    await discordPopup.getByRole('button', { name: /Stop syncing/i }).click();
+    await expectBadge(discordPage, 'none');
 });
