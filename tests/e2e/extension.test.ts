@@ -420,7 +420,7 @@ test('blocks a second source from taking over a syncing Discord tab', async () =
     const otherLabelClassName = await otherLabel.className();
     expect(otherLabelClassName).not.toContain('text-syncing');
     expect(otherLabelClassName).not.toBe(currentLabelClassName);
-    expect(await blockedRow.className()).toContain('disabled:opacity-50');
+    expect(await blockedRow.className()).toContain('aria-disabled:opacity-50');
     const otherIcon = secondPopup.locator('[data-syncing="other"] svg');
     await expect.poll(() => otherIcon.count()).toBe(1);
     expect(await otherIcon.className()).not.toContain('animate-spin-slow');

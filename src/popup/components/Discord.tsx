@@ -135,7 +135,7 @@ export function Discord() {
                         className="flex shrink-0 items-center gap-x-1 text-xs"
                         onClick={handleStopSourceSync}
                     >
-                        <FaTimes />
+                        <FaTimes aria-hidden />
                         <span>Stop syncing</span>
                     </Button>
                     <DiscordCopySearchButton

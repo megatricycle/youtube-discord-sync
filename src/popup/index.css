@@ -29,12 +29,18 @@
     }
 }
 
+/* `thin` is intended. the default scrollbar is far too wide for a
+   300px popup and draws attention away from the rows. */
 @utility scrollbar-themed {
     scrollbar-width: thin;
     scrollbar-color: var(--color-scrollbar) var(--color-scrollbar-track);
 }
 
 @layer base {
+    html {
+        color-scheme: dark;
+    }
+
     *,
     ::after,
     ::before,
@@ -47,10 +53,6 @@
 hr {
     border-color: var(--color-divider);
     opacity: 0.2;
-}
-
-input[type='datetime-local'] {
-    color-scheme: dark;
 }
 
 input[type='datetime-local']::-webkit-calendar-picker-indicator {

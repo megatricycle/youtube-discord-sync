@@ -93,16 +93,28 @@ export function DiscordCopySearchButton({
               : 'Copy Discord search';
 
     return (
-        <Button
-            type="button"
-            className="flex shrink-0 items-center gap-x-1 text-xs"
-            onClick={handleCopy}
-            aria-label="Copy a Discord search to jump to a closer message"
-            title="Copy a Discord search to jump to a closer message and shorten scrolling time"
-            disabled={!query}
-        >
-            {status === 'copied' ? <FaCheck /> : <FaRegCopy />}
-            <span>{label}</span>
-        </Button>
+        <>
+            <Button
+                type="button"
+                className="flex shrink-0 items-center gap-x-1 text-xs"
+                onClick={handleCopy}
+                title="Copy a Discord search to jump to a closer message and shorten scrolling time"
+                disabled={!query}
+            >
+                {status === 'copied' ? (
+                    <FaCheck aria-hidden />
+                ) : (
+                    <FaRegCopy aria-hidden />
+                )}
+                <span>{label}</span>
+            </Button>
+            <span role="status" className="sr-only">
+                {status === 'copied'
+                    ? 'Copied to clipboard'
+                    : status === 'failed'
+                      ? 'Copy failed'
+                      : ''}
+            </span>
+        </>
     );
 }

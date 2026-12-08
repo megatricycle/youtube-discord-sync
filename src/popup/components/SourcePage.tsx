@@ -131,7 +131,10 @@ export function SourcePage({ source }: SourcePageProps) {
             {discordTabs.length ? (
                 <div className="p-4 grow overflow-auto scrollbar-themed">
                     <Header>Sync with</Header>
-                    <div className="font-bold flex flex-col space-y-1 -mx-4">
+                    <ul
+                        role="list"
+                        className="font-bold flex flex-col space-y-1 -mx-4"
+                    >
                         {discordTabs.map((discordTab) => {
                             const syncing =
                                 tabInformation.syncingDiscordTabIds.includes(
@@ -139,28 +142,36 @@ export function SourcePage({ source }: SourcePageProps) {
                                 ) && discordTab.status === 'active';
 
                             return (
-                                <SyncListItem
-                                    key={discordTab.id}
-                                    icon={FaDiscord}
-                                    iconClassName="text-brand-discord"
-                                    label={discordTab.channelName ?? ''}
-                                    syncing={syncing}
-                                    paused={tabInformation.options.isPaused}
-                                    syncingElsewhere={
-                                        discordTab.syncOwner !== null &&
-                                        !(
-                                            discordTab.syncOwner.kind ===
-                                                'source' &&
-                                            discordTab.syncOwner.sourceTabId ===
-                                                tabInformation.id
-                                        )
-                                    }
-                                    disabled={discordTab.status === 'error'}
-                                    onClick={() => toggleSync(discordTab.id)}
-                                />
+                                <li key={discordTab.id}>
+                                    <SyncListItem
+                                        icon={FaDiscord}
+                                        iconClassName="text-brand-discord"
+                                        label={discordTab.channelName ?? ''}
+                                        ariaLabel={
+                                            discordTab.serverName ??
+                                            'Unnamed Discord tab'
+                                        }
+                                        syncing={syncing}
+                                        paused={tabInformation.options.isPaused}
+                                        syncingElsewhere={
+                                            discordTab.syncOwner !== null &&
+                                            !(
+                                                discordTab.syncOwner.kind ===
+                                                    'source' &&
+                                                discordTab.syncOwner
+                                                    .sourceTabId ===
+                                                    tabInformation.id
+                                            )
+                                        }
+                                        disabled={discordTab.status === 'error'}
+                                        onClick={() =>
+                                            toggleSync(discordTab.id)
+                                        }
+                                    />
+                                </li>
                             );
                         })}
-                    </div>
+                    </ul>
                 </div>
             ) : (
                 <GenericMessagePage showTitleBar={false}>

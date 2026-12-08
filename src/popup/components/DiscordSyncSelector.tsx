@@ -85,30 +85,42 @@ export function DiscordSyncSelector({
             >
                 <div className="p-4">
                     <Header>Sync with</Header>
-                    <div className="font-bold flex flex-col space-y-1 -mx-4">
+                    <ul
+                        role="list"
+                        className="font-bold flex flex-col space-y-1 -mx-4"
+                    >
                         {sourceTabs.map((sourceTab) => (
-                            <SyncListItem
-                                key={sourceTab.id}
-                                icon={SOURCE_DESCRIPTORS[sourceTab.type].icon}
-                                iconClassName={
-                                    SOURCE_DESCRIPTORS[sourceTab.type].iconColor
-                                }
-                                label={sourceTab.metadata.title}
-                                showSyncStatus={false}
-                                onClick={() => handleSync(sourceTab.id)}
-                            />
+                            <li key={sourceTab.id}>
+                                <SyncListItem
+                                    icon={
+                                        SOURCE_DESCRIPTORS[sourceTab.type].icon
+                                    }
+                                    iconClassName={
+                                        SOURCE_DESCRIPTORS[sourceTab.type]
+                                            .iconColor
+                                    }
+                                    label={sourceTab.metadata.title}
+                                    showSyncStatus={false}
+                                    onClick={() => handleSync(sourceTab.id)}
+                                />
+                            </li>
                         ))}
-                        <SyncListItem
-                            icon={
-                                <span className="flex size-4 shrink-0 items-center justify-center">
-                                    <FaClock aria-hidden className="size-3" />
-                                </span>
-                            }
-                            label="Sync manually"
-                            showSyncStatus={false}
-                            onClick={handleManualSync}
-                        />
-                    </div>
+                        <li>
+                            <SyncListItem
+                                icon={
+                                    <span className="flex size-4 shrink-0 items-center justify-center">
+                                        <FaClock
+                                            aria-hidden
+                                            className="size-3"
+                                        />
+                                    </span>
+                                }
+                                label="Sync manually"
+                                showSyncStatus={false}
+                                onClick={handleManualSync}
+                            />
+                        </li>
+                    </ul>
                 </div>
             </div>
         </div>

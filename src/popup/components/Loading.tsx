@@ -23,12 +23,13 @@ export function Loading({ delay = APPEAR_DELAY_MS }: LoadingProps) {
         <div
             className="flex items-center justify-center gap-1 py-16 h-full"
             role="status"
-            aria-label="Loading"
         >
+            <span className="sr-only">Loading</span>
             {[0, 150, 300].map((delay) => (
                 <span
                     key={delay}
-                    className="size-2 rounded-full bg-foreground animate-dot"
+                    aria-hidden
+                    className="size-2 rounded-full bg-foreground motion-safe:animate-dot"
                     style={{ animationDelay: `${delay}ms` }}
                 />
             ))}

@@ -86,16 +86,23 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
                             }
                             onClick={handleTogglePause}
                         >
-                            {options.isPaused ? <FaPlay /> : <FaPause />}
+                            {options.isPaused ? (
+                                <FaPlay aria-hidden />
+                            ) : (
+                                <FaPause aria-hidden />
+                            )}
                         </ClearButton>
                     </div>
                 </div>
             </div>
             <div className="p-4">
                 <div className="flex items-center">
-                    <span className="mr-2">Offset:</span>
+                    <label className="mr-2" htmlFor="sync-offset">
+                        Offset:
+                    </label>
                     <input
-                        className="w-15 py-1 px-2 mr-2 bg-input"
+                        id="sync-offset"
+                        className="w-15 py-1 px-2 mr-2 bg-input border"
                         type="number"
                         value={options.offset}
                         onChange={(e) =>

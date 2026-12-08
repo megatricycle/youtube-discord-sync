@@ -9,7 +9,7 @@
 
     /* Chrome */
     --color-titlebar: oklch(25.7% 0.09 281.288); /* indigo-950 */
-    --color-border: oklch(37.3% 0.034 259.733); /* gray-700 */
+    --color-border: oklch(55.1% 0.027 264.364); /* gray-500 */
 
     /* Divider lines (`hr`) — brighter than a regular border. */
     --color-divider: oklch(96.8% 0.007 247.896); /* slate-100 */
@@ -33,6 +33,6 @@
     --color-brand-spwn: #fff;
 
     /* Scrollbars */
-    --color-scrollbar: oklch(27.9% 0.041 260.031); /* slate-800 */
+    --color-scrollbar: oklch(55.4% 0.046 257.417); /* slate-500 */
     --color-scrollbar-track: oklch(12.9% 0.042 264.695); /* slate-950 */
 }

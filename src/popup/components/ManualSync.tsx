@@ -125,56 +125,65 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
         : draft;
 
     return (
-        <div className="h-full flex flex-col">
-            <div className="px-4 py-8 flex flex-col items-center justify-center gap-4">
-                <ClearButton
-                    type="button"
-                    className="text-3xl"
-                    aria-label={
-                        manualSync.isPaused ? 'Resume syncing' : 'Pause syncing'
-                    }
-                    onClick={handleTogglePause}
-                >
-                    {manualSync.isPaused ? <FaPlay /> : <FaPause />}
-                </ClearButton>
-                <label className="sr-only" htmlFor="manual-sync-datetime">
-                    Date and time
-                </label>
-                <input
-                    id="manual-sync-datetime"
-                    className="cursor-text disabled:cursor-default w-full px-4 py-2 bg-input text-lg"
-                    type="datetime-local"
-                    step={1}
-                    value={inputValue}
-                    readOnly={playing}
-                    disabled={playing}
-                    onChange={(event) => handleTimeChange(event.target.value)}
-                />
-            </div>
-            <hr className="m-0" />
-            <div className="p-4 grow flex flex-col justify-between">
-                <div className="font-bold flex min-w-0 items-center gap-2 text-nowrap overflow-hidden shrink-0">
-                    <FaDiscord
-                        aria-hidden
-                        className="size-4 shrink-0 text-brand-discord"
-                    />
-                    <span className="overflow-hidden text-ellipsis">
-                        {channelName ?? ''}
-                    </span>
-                </div>
-                <div className="flex justify-between items-center w-full gap-4 shrink-0">
-                    <Button
+        <div className="h-full overflow-y-auto scrollbar-themed">
+            <div className="min-h-full flex flex-col">
+                <div className="px-4 py-8 flex flex-col items-center justify-center gap-4">
+                    <ClearButton
                         type="button"
-                        className="flex items-center gap-x-1 text-xs"
-                        onClick={handleStop}
+                        className="text-3xl"
+                        aria-label={
+                            manualSync.isPaused
+                                ? 'Resume syncing'
+                                : 'Pause syncing'
+                        }
+                        onClick={handleTogglePause}
                     >
-                        <FaTimes />
-                        <span>Stop syncing</span>
-                    </Button>
-                    <DiscordCopySearchButton
-                        timestamp={manualSync.currentDateTime}
-                        channelName={channelName}
+                        {manualSync.isPaused ? (
+                            <FaPlay aria-hidden />
+                        ) : (
+                            <FaPause aria-hidden />
+                        )}
+                    </ClearButton>
+                    <label className="sr-only" htmlFor="manual-sync-datetime">
+                        Date and time
+                    </label>
+                    <input
+                        id="manual-sync-datetime"
+                        className="cursor-text w-full px-4 py-2 bg-input border text-lg"
+                        type="datetime-local"
+                        step={1}
+                        value={inputValue}
+                        readOnly={playing}
+                        onChange={(event) =>
+                            handleTimeChange(event.target.value)
+                        }
                     />
+                </div>
+                <hr className="m-0" />
+                <div className="p-4 grow flex flex-col justify-between">
+                    <div className="font-bold flex min-w-0 items-center gap-2 text-nowrap overflow-hidden shrink-0">
+                        <FaDiscord
+                            aria-hidden
+                            className="size-4 shrink-0 text-brand-discord"
+                        />
+                        <span className="overflow-hidden text-ellipsis">
+                            {channelName ?? ''}
+                        </span>
+                    </div>
+                    <div className="flex justify-between items-center w-full gap-4 shrink-0">
+                        <Button
+                            type="button"
+                            className="flex items-center gap-x-1 text-xs"
+                            onClick={handleStop}
+                        >
+                            <FaTimes aria-hidden />
+                            <span>Stop syncing</span>
+                        </Button>
+                        <DiscordCopySearchButton
+                            timestamp={manualSync.currentDateTime}
+                            channelName={channelName}
+                        />
+                    </div>
                 </div>
             </div>
         </div>
