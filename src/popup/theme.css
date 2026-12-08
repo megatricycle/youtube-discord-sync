@@ -5,6 +5,7 @@
     /* Base surfaces */
     --color-background: oklch(20.8% 0.042 265.755); /* slate-900 */
     --color-foreground: oklch(96.8% 0.007 247.896); /* slate-100 */
+    --color-muted: oklch(70.4% 0.04 256.788); /* slate-400 */
 
     /* Chrome */
     --color-titlebar: oklch(25.7% 0.09 281.288); /* indigo-950 */
