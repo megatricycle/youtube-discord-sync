@@ -6,6 +6,7 @@
     "scripts": {
         "build": "vp build",
         "check": "vp check",
+        "test": "vitest run --config vitest.config.ts tests/unit",
         "test:e2e": "npm run build && vitest run --config vitest.config.ts",
         "test:e2e:slowmo": "npm run build && cross-env PLAYWRIGHT_SLOWMO=1000 vitest run --config vitest.config.ts"
     },

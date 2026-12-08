@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import {
+    isRegistryState,
+    isTabEntry,
+} from '../../src/background/registryValidation';
+
+const youtubeEntry = {
+    type: 'youtube',
+    tabId: 1,
+    status: 'active',
+    error: null,
+    metadata: null,
+    offset: 3,
+    isPaused: false,
+    itemKey: 'video-id',
+    url: 'https://www.youtube.com/watch?v=video-id',
+};
+
+const discordEntry = {
+    type: 'discord',
+    tabId: 2,
+    status: 'active',
+    error: null,
+    url: 'https://discord.com/channels/1/2',
+    channelName: 'general',
+    serverName: 'Server',
+};
+
+describe('isTabEntry', () => {
+    it('accepts an active source tab', () => {
+        expect(isTabEntry(youtubeEntry)).toBe(true);
+    });
+
+    it('accepts a pending source tab', () => {
+        expect(isTabEntry({ ...youtubeEntry, status: 'pending' })).toBe(true);
+    });
+
+    it('rejects a Discord tab in the pending state', () => {
+        expect(isTabEntry({ ...discordEntry, status: 'pending' })).toBe(false);
+    });
+
+    it('rejects a source tab whose metadata is neither null nor an object', () => {
+        expect(isTabEntry({ ...youtubeEntry, metadata: 'broken' })).toBe(false);
+    });
+
+    it('rejects a non-finite offset', () => {
+        expect(isTabEntry({ ...youtubeEntry, offset: Number.NaN })).toBe(false);
+    });
+});
+
+describe('isRegistryState', () => {
+    it('keeps the sync sessions of a registry holding a pending source tab', () => {
+        const pending = { ...youtubeEntry, status: 'pending' };
+
+        expect(
+            isRegistryState({
+                tabs: { '1': pending },
+                syncSessions: { '1': [2] },
+                manualSyncs: {},
+            }),
+        ).toBe(true);
+    });
+
+    it('rejects a sync session that holds a non-number', () => {
+        expect(
+            isRegistryState({
+                tabs: {},
+                syncSessions: { '1': ['2'] },
+                manualSyncs: {},
+            }),
+        ).toBe(false);
+    });
+
+    it('accepts a snapshot that predates manual syncs', () => {
+        expect(isRegistryState({ tabs: {}, syncSessions: {} })).toBe(true);
+    });
+});

@@ -1,3 +1,9 @@
+import {
+    isNullableString,
+    isRecord,
+    isSourceTabStatus,
+    isTabStatus,
+} from '../shared/guards';
 import type {
     ContentMessage,
     DiscordContentMessage,
@@ -38,23 +44,6 @@ import {
     updateSourceSyncOptions,
 } from './registry';
 import { findSourceForHostname, isSourceId } from './sources';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
-}
-
-function isNullableString(value: unknown): value is string | null {
-    return value === null || typeof value === 'string';
-}
-
-function isTabStatus(value: unknown): boolean {
-    return value === 'active' || value === 'invalid' || value === 'error';
-}
-
-/** Source tabs also have the `pending` bootstrap state; Discord tabs do not. */
-function isSourceTabStatus(value: unknown): boolean {
-    return isTabStatus(value) || value === 'pending';
-}
 
 function isSourceTabReport(value: unknown): value is SourceTabReport {
     return (

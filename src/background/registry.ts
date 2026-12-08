@@ -12,6 +12,7 @@
  * script reports itself here, and everything else - the background's routing
  * and the popup - reads from this state.
  */
+import { isFiniteNumber } from '../shared/guards';
 import type {
     DiscordTab,
     DiscordTabEntry,
@@ -27,10 +28,8 @@ import type {
     SourceTabInformationValid,
     SourceTabReport,
     SyncOwner,
-    TabEntry,
-    TabStatus,
 } from '../types';
-import { isSourceId } from './sources';
+import { isRegistryState } from './registryValidation';
 
 const REGISTRY_KEY = 'tabRegistry';
 
@@ -62,97 +61,6 @@ function notifyMutationListeners(): void {
             console.error('A registry mutation listener failed', error);
         }
     }
-}
-
-/* -------------------------------------------------------------------------- */
-/* Validation                                                                 */
-/* -------------------------------------------------------------------------- */
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
-}
-
-function isNullableString(value: unknown): value is string | null {
-    return value === null || typeof value === 'string';
-}
-
-function isTabStatus(value: unknown): value is TabStatus {
-    return value === 'active' || value === 'invalid' || value === 'error';
-}
-
-/** Source tabs also have the `pending` bootstrap state; Discord tabs do not. */
-function isSourceTabStatus(value: unknown): boolean {
-    return isTabStatus(value) || value === 'pending';
-}
-
-function isTabEntry(value: unknown): value is TabEntry {
-    if (!isRecord(value) || typeof value.tabId !== 'number') {
-        return false;
-    }
-
-    if (!isTabStatus(value.status) || typeof value.url !== 'string') {
-        return false;
-    }
-
-    if (!isNullableString(value.error)) {
-        return false;
-    }
-
-    if (value.type === 'discord') {
-        return (
-            isNullableString(value.channelName) &&
-            isNullableString(value.serverName)
-        );
-    }
-
-    if (isSourceId(value.type)) {
-        return (
-            isSourceTabStatus(value.status) &&
-            // Without this, a stored entry that lost its `metadata` key would
-            // pass `metadata !== null` in the popup and render undefined.
-            (value.metadata === null || isRecord(value.metadata)) &&
-            typeof value.offset === 'number' &&
-            typeof value.isPaused === 'boolean' &&
-            isNullableString(value.itemKey)
-        );
-    }
-
-    return false;
-}
-
-function isRegistryState(value: unknown): value is RegistryState {
-    if (!isRecord(value) || !isRecord(value.tabs)) {
-        return false;
-    }
-
-    if (!isRecord(value.syncSessions)) {
-        return false;
-    }
-
-    const manualSyncs = value.manualSyncs ?? {};
-
-    if (!isRecord(manualSyncs)) {
-        return false;
-    }
-
-    return (
-        Object.values(value.tabs).every(isTabEntry) &&
-        Object.values(value.syncSessions).every(
-            (tabIds) =>
-                Array.isArray(tabIds) &&
-                tabIds.every((tabId) => typeof tabId === 'number'),
-        ) &&
-        Object.values(manualSyncs).every(isManualSyncEntry)
-    );
-}
-
-function isManualSyncEntry(value: unknown): value is ManualSyncEntry {
-    return (
-        isRecord(value) &&
-        typeof value.currentDateTime === 'string' &&
-        typeof value.anchorRealTime === 'number' &&
-        typeof value.isPaused === 'boolean'
-    );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -348,6 +256,11 @@ export async function recordSourceTab(
         state.tabs[String(tabId)] = {
             ...report,
             tabId,
+            // A non-finite offset cannot survive storage - it serializes to
+            // `null` and would invalidate the entry - so it is dropped here.
+            offset: isFiniteNumber(report.offset)
+                ? report.offset
+                : (existing?.offset ?? 0),
             isPaused: existing?.isPaused ?? false,
             // Prefer the URL Chrome reports over the entry's last one; fall
             // back to it when the message carries none.
@@ -557,7 +470,9 @@ export async function updateSourceSyncOptions(
             entry.isPaused = options.isPaused;
         }
 
-        if (options.offset !== undefined) {
+        // Refuse a non-finite offset rather than store one that would
+        // invalidate the entry on the next load.
+        if (isFiniteNumber(options.offset)) {
             entry.offset = options.offset;
         }
 
