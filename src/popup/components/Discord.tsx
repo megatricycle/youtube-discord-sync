@@ -2,15 +2,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FaDiscord, FaTimes } from 'react-icons/fa';
 import type { DiscordTabInformation, SourceTabInformation } from '../../types';
 import {
-    getCurrentTab,
     getDiscordTabInformation,
     getSourceTabInformation,
+    requireCurrentTabId,
     stopSourceSync,
 } from '../utils/chrome';
-import {
-    hasMetadata,
-    TAB_INFORMATION_REFETCH_MS,
-} from '../utils/tabInformation';
+import { invalidateSyncState, pollWhileHealthy, RETRY } from '../utils/queries';
+import { queryKeys, sourceTabInformation } from '../utils/queryKeys';
+import { hasMetadata } from '../utils/tabInformation';
 import { Button } from './Button';
 import { DiscordCopySearchButton } from './DiscordCopySearchButton';
 import { DiscordSyncSelector } from './DiscordSyncSelector';
@@ -18,8 +17,6 @@ import { ErrorPage } from './ErrorPage';
 import { Loading } from './Loading';
 import { ManualSync } from './ManualSync';
 import { SourceSync } from './SourceSync';
-
-const RETRY = { retry: 15, retryDelay: 250 } as const;
 
 export function Discord() {
     const queryClient = useQueryClient();
@@ -29,15 +26,11 @@ export function Discord() {
         error: tabInformationError,
         isLoading: tabInformationIsLoading,
     } = useQuery<DiscordTabInformation>({
-        queryKey: ['discordTabInformation'],
-        queryFn: async () => {
-            const currentTab = await getCurrentTab();
-
-            return getDiscordTabInformation(currentTab.id!);
-        },
+        queryKey: queryKeys.discordTabInformation,
+        queryFn: async () =>
+            getDiscordTabInformation(await requireCurrentTabId()),
         ...RETRY,
-        refetchInterval: (query) =>
-            query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
+        refetchInterval: (query) => pollWhileHealthy(query),
     });
 
     const syncOwner = tabInformation?.syncOwner ?? null;
@@ -49,19 +42,8 @@ export function Discord() {
             return;
         }
 
-        void stopSourceSync(syncOwner.sourceTabId, tabInformation.id).then(
-            () => {
-                queryClient.invalidateQueries({
-                    queryKey: ['discordTabInformation'],
-                });
-                queryClient.invalidateQueries({
-                    queryKey: ['sourceTabInformation'],
-                });
-                queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
-                queryClient.invalidateQueries({
-                    queryKey: ['playbackTimestamp'],
-                });
-            },
+        void stopSourceSync(syncOwner.sourceTabId, tabInformation.id).then(() =>
+            invalidateSyncState(queryClient),
         );
     }
 
@@ -70,12 +52,11 @@ export function Discord() {
         error: sourceInformationError,
         isLoading: sourceInformationIsLoading,
     } = useQuery<SourceTabInformation>({
-        queryKey: ['sourceTabInformation', syncingSourceTabId],
+        queryKey: sourceTabInformation(syncingSourceTabId!),
         queryFn: () => getSourceTabInformation(syncingSourceTabId!),
         enabled: syncingSourceTabId !== null,
         ...RETRY,
-        refetchInterval: (query) =>
-            query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
+        refetchInterval: (query) => pollWhileHealthy(query),
     });
 
     if (tabInformationError || sourceInformationError) {

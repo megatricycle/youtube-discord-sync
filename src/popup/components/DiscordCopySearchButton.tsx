@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { FaCheck, FaRegCopy } from 'react-icons/fa';
 import { getPlaybackTimestamp } from '../utils/chrome';
+import { playbackTimestamp } from '../utils/queryKeys';
 import { Button } from './Button';
 
 type DiscordCopySearchButtonProps = {
@@ -44,7 +45,7 @@ export function DiscordCopySearchButton({
     const [status, setStatus] = useState<CopyStatus>('idle');
 
     const { data: queriedTimestamp } = useQuery({
-        queryKey: ['playbackTimestamp', tabId],
+        queryKey: playbackTimestamp(tabId),
         queryFn: () => getPlaybackTimestamp(tabId!),
         enabled: tabId !== undefined,
     });

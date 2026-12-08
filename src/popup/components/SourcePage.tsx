@@ -2,25 +2,26 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FaDiscord } from 'react-icons/fa';
 import type { DiscordTab, SourceId, SourceTabInformation } from '../../types';
 import {
-    getCurrentTab,
     getDiscordTabs,
     getSourceTabInformation,
+    requireCurrentTabId,
     startSourceSync,
     stopSourceSync,
 } from '../utils/chrome';
-import { SOURCE_DESCRIPTORS } from '../utils/sources';
+import { queryKeys, sourceTabInformation } from '../utils/queryKeys';
 import {
-    hasMetadata,
-    TAB_INFORMATION_REFETCH_MS,
-} from '../utils/tabInformation';
+    invalidateSourceView,
+    pollWhileHealthy,
+    RETRY,
+} from '../utils/queries';
+import { SOURCE_DESCRIPTORS } from '../utils/sources';
+import { hasMetadata } from '../utils/tabInformation';
 import { ErrorPage } from './ErrorPage';
 import { GenericMessagePage } from './GenericMessagePage';
 import { Header } from './Header';
 import { Loading } from './Loading';
 import { SourceSync } from './SourceSync';
 import { SyncListItem } from './SyncListItem';
-
-const RETRY = { retry: 15, retryDelay: 250 } as const;
 
 type SourcePageProps = {
     source: SourceId;
@@ -39,33 +40,24 @@ export function SourcePage({ source }: SourcePageProps) {
         error: tabInformationError,
         isLoading: tabInformationIsLoading,
     } = useQuery<SourceTabInformation>({
-        queryKey: ['sourceTabInformation', source],
-        queryFn: async () => {
-            const currentTab = await getCurrentTab();
-
-            return getSourceTabInformation(currentTab.id!);
-        },
+        queryKey: sourceTabInformation(source),
+        queryFn: async () =>
+            getSourceTabInformation(await requireCurrentTabId()),
         ...RETRY,
-        refetchInterval: (query) =>
-            query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
+        refetchInterval: (query) => pollWhileHealthy(query),
     });
 
     const { data: discordTabs, isLoading: discordTabsIsLoading } = useQuery<
         DiscordTab[]
     >({
-        queryKey: ['discordTabs'],
+        queryKey: queryKeys.discordTabs,
         queryFn: getDiscordTabs,
         ...RETRY,
-        refetchInterval: (query) =>
-            query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
+        refetchInterval: (query) => pollWhileHealthy(query),
     });
 
     function refresh() {
-        queryClient.invalidateQueries({
-            queryKey: ['sourceTabInformation', source],
-        });
-        queryClient.invalidateQueries({ queryKey: ['playbackTimestamp'] });
-        queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
+        invalidateSourceView(queryClient);
     }
 
     function handleSync(tabId: number) {

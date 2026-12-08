@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FaPause, FaPlay } from 'react-icons/fa';
 import type { SourceMetadataBase, SourceSyncOptions } from '../../types';
 import { getPlaybackTimestamp, updateSourceSyncOptions } from '../utils/chrome';
+import { playbackTimestamp } from '../utils/queryKeys';
+import { invalidateSourceView } from '../utils/queries';
 import { ClearButton } from './ClearButton';
 
 type SourceSyncProps = {
@@ -19,7 +21,7 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
     // The background caches the timestamp reported by the content script, so
     // this is a registry read rather than a message to another tab.
     const { data: timestamp } = useQuery({
-        queryKey: ['playbackTimestamp', tabId],
+        queryKey: playbackTimestamp(tabId),
         queryFn: () => getPlaybackTimestamp(tabId),
         refetchInterval: 500,
         retry: false,
@@ -29,13 +31,7 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
 
     function handleOptionChange(option: Partial<SourceSyncOptions>) {
         void updateSourceSyncOptions(tabId, option).then(() => {
-            // Prefix match: the Discord popup keys its equivalent query by
-            // source tab id, the source popup by source type.
-            queryClient.invalidateQueries({
-                queryKey: ['sourceTabInformation'],
-            });
-            queryClient.invalidateQueries({ queryKey: ['playbackTimestamp'] });
-            queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
+            invalidateSourceView(queryClient);
         });
     }
 

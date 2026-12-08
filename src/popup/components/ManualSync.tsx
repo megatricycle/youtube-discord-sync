@@ -7,13 +7,13 @@ import {
     stopManualSync,
     updateManualSync,
 } from '../utils/chrome';
+import { manualSync, queryKeys } from '../utils/queryKeys';
+import { invalidateSyncState, pollWhileHealthy, RETRY } from '../utils/queries';
 import { Button } from './Button';
 import { ClearButton } from './ClearButton';
 import { DiscordCopySearchButton } from './DiscordCopySearchButton';
 import { ErrorPage } from './ErrorPage';
 import { Loading } from './Loading';
-
-const RETRY = { retry: 15, retryDelay: 250 } as const;
 
 /** Faster than the tab-information poll so the read-only clock ticks smoothly. */
 const MANUAL_SYNC_REFETCH_MS = 500;
@@ -44,34 +44,36 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
     const queryClient = useQueryClient();
 
     const {
-        data: manualSync,
+        data: manualSyncState,
         error,
         isLoading,
     } = useQuery<ManualSyncInformation | null>({
-        queryKey: ['manualSync', discordTabId],
+        queryKey: manualSync(discordTabId),
         queryFn: () => getManualSync(discordTabId),
         ...RETRY,
         refetchInterval: (query) =>
-            query.state.status === 'error' ? false : MANUAL_SYNC_REFETCH_MS,
+            pollWhileHealthy(query, MANUAL_SYNC_REFETCH_MS),
     });
 
-    const playing = !!manualSync && !manualSync.isPaused;
+    const playing = !!manualSyncState && !manualSyncState.isPaused;
 
     // Editable draft while paused, so the poll cannot clobber what is typed.
     // While playing the input mirrors the authoritative live clock instead.
     const [draft, setDraft] = useState('');
 
     useEffect(() => {
-        if (manualSync?.isPaused) {
-            setDraft(toLocalInputValue(manualSync.currentDateTime));
+        if (manualSyncState?.isPaused) {
+            setDraft(toLocalInputValue(manualSyncState.currentDateTime));
         }
-    }, [manualSync?.isPaused, manualSync?.currentDateTime]);
+    }, [manualSyncState?.isPaused, manualSyncState?.currentDateTime]);
 
     function refresh() {
-        queryClient.invalidateQueries({
-            queryKey: ['manualSync', discordTabId],
+        void queryClient.invalidateQueries({
+            queryKey: manualSync(discordTabId),
         });
-        queryClient.invalidateQueries({ queryKey: ['discordTabInformation'] });
+        void queryClient.invalidateQueries({
+            queryKey: queryKeys.discordTabInformation,
+        });
     }
 
     function handleTimeChange(value: string) {
@@ -87,28 +89,21 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
     }
 
     function handleTogglePause() {
-        if (!manualSync) {
+        if (!manualSyncState) {
             return;
         }
 
         void updateManualSync(discordTabId, {
-            isPaused: !manualSync.isPaused,
+            isPaused: !manualSyncState.isPaused,
         }).then(refresh);
     }
 
     function handleStop() {
         void stopManualSync(discordTabId).then(() => {
-            queryClient.invalidateQueries({
-                queryKey: ['manualSync', discordTabId],
+            invalidateSyncState(queryClient);
+            void queryClient.invalidateQueries({
+                queryKey: queryKeys.manualSync,
             });
-            queryClient.invalidateQueries({
-                queryKey: ['discordTabInformation'],
-            });
-            queryClient.invalidateQueries({
-                queryKey: ['sourceTabInformation'],
-            });
-            queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
-            queryClient.invalidateQueries({ queryKey: ['playbackTimestamp'] });
         });
     }
 
@@ -116,12 +111,12 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
         return <ErrorPage />;
     }
 
-    if (isLoading || !manualSync) {
+    if (isLoading || !manualSyncState) {
         return <Loading />;
     }
 
     const inputValue = playing
-        ? toLocalInputValue(manualSync.currentDateTime)
+        ? toLocalInputValue(manualSyncState.currentDateTime)
         : draft;
 
     return (
@@ -132,13 +127,13 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
                         type="button"
                         className="text-3xl"
                         aria-label={
-                            manualSync.isPaused
+                            manualSyncState.isPaused
                                 ? 'Resume syncing'
                                 : 'Pause syncing'
                         }
                         onClick={handleTogglePause}
                     >
-                        {manualSync.isPaused ? (
+                        {manualSyncState.isPaused ? (
                             <FaPlay aria-hidden />
                         ) : (
                             <FaPause aria-hidden />
@@ -180,7 +175,7 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
                             <span>Stop syncing</span>
                         </Button>
                         <DiscordCopySearchButton
-                            timestamp={manualSync.currentDateTime}
+                            timestamp={manualSyncState.currentDateTime}
                             channelName={channelName}
                         />
                     </div>

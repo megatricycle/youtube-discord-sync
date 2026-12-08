@@ -6,15 +6,14 @@ import {
     startManualSync,
     startSourceSync,
 } from '../utils/chrome';
+import { queryKeys } from '../utils/queryKeys';
+import { invalidateSyncState, pollWhileHealthy, RETRY } from '../utils/queries';
 import { NO_SOURCE_GUIDANCE, SOURCE_DESCRIPTORS } from '../utils/sources';
-import { TAB_INFORMATION_REFETCH_MS } from '../utils/tabInformation';
 import { GenericMessagePage } from './GenericMessagePage';
 import { Header } from './Header';
 import { Loading } from './Loading';
 import { SyncListItem } from './SyncListItem';
 import { TitleBar } from './TitleBar';
-
-const RETRY = { retry: 15, retryDelay: 250 } as const;
 
 type DiscordSyncSelectorProps = {
     discordTabId: number;
@@ -28,32 +27,26 @@ export function DiscordSyncSelector({
     const { data: sourceTabs, isLoading } = useQuery<
         SourceTabInformationValid[]
     >({
-        queryKey: ['sourceTabs'],
+        queryKey: queryKeys.sourceTabs,
         queryFn: getSourceTabs,
         ...RETRY,
-        refetchInterval: (query) =>
-            query.state.status === 'error' ? false : TAB_INFORMATION_REFETCH_MS,
+        refetchInterval: (query) => pollWhileHealthy(query),
     });
 
     function handleSync(sourceTabId: number) {
-        void startSourceSync(sourceTabId, discordTabId).then(() => {
-            queryClient.invalidateQueries({
-                queryKey: ['discordTabInformation'],
-            });
-            queryClient.invalidateQueries({
-                queryKey: ['sourceTabInformation'],
-            });
-            queryClient.invalidateQueries({ queryKey: ['discordTabs'] });
-            queryClient.invalidateQueries({ queryKey: ['playbackTimestamp'] });
-        });
+        void startSourceSync(sourceTabId, discordTabId).then(() =>
+            invalidateSyncState(queryClient),
+        );
     }
 
     function handleManualSync() {
         void startManualSync(discordTabId).then(() => {
-            queryClient.invalidateQueries({
-                queryKey: ['discordTabInformation'],
+            void queryClient.invalidateQueries({
+                queryKey: queryKeys.discordTabInformation,
             });
-            queryClient.invalidateQueries({ queryKey: ['manualSync'] });
+            void queryClient.invalidateQueries({
+                queryKey: queryKeys.manualSync,
+            });
         });
     }
 

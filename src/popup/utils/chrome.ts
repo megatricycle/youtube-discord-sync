@@ -16,6 +16,23 @@ export async function getCurrentTab() {
 }
 
 /**
+ * The tab the popup is running in.
+ *
+ * The popup always belongs to a tab, so a missing id means the caller is not
+ * the popup. Throwing here keeps that assumption in one place instead of a
+ * non-null assertion at every query.
+ */
+export async function requireCurrentTabId(): Promise<number> {
+    const currentTab = await getCurrentTab();
+
+    if (typeof currentTab?.id !== 'number') {
+        throw new Error('The popup is not running in a tab');
+    }
+
+    return currentTab.id;
+}
+
+/**
  * The background is the only messaging endpoint: the popup never talks to a
  * content script directly.
  */
