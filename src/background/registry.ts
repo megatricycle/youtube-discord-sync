@@ -29,7 +29,7 @@ import type {
     SourceTabReport,
     SyncOwner,
 } from '../types';
-import { isRegistryState } from './registryValidation';
+import { isStoredRegistryState } from './registryValidation';
 
 const REGISTRY_KEY = 'tabRegistry';
 
@@ -119,11 +119,14 @@ const ready: Promise<void> = chrome.storage.session
     .then((storedState) => {
         const stored = storedState[REGISTRY_KEY];
 
-        if (isRegistryState(stored)) {
-            state = stored;
-            // Normalize a snapshot that predates manual syncs or stored offsets.
-            state.manualSyncs ??= {};
-            state.sourceOffsets ??= {};
+        if (isStoredRegistryState(stored)) {
+            // The only place that has to tolerate a snapshot written before a
+            // collection existed: everything downstream can rely on them.
+            state = {
+                ...stored,
+                manualSyncs: stored.manualSyncs ?? {},
+                sourceOffsets: stored.sourceOffsets ?? {},
+            };
         }
     })
     .then(pruneDeadTabs)

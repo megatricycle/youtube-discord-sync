@@ -103,6 +103,8 @@ type PopupElementSnapshot = {
     style: string;
     /** The `title` attribute, e.g. the text a button copies. */
     title: string;
+    /** False when the element is not rendered, e.g. under `display: none`. */
+    visible: boolean;
 };
 
 type PopupBridgeRequest = {
@@ -120,7 +122,14 @@ type PopupBridgeResponse = {
 };
 
 type PopupLocator = {
-    waitFor(options?: { state?: 'visible' }): Promise<void>;
+    /**
+     * Waits for the matched elements to become visible, or hidden.
+     *
+     * Visibility, not mere presence: the popup mounts elements and then hides
+     * them, so "the selector matches" is not the same answer as "the user can
+     * see it".
+     */
+    waitFor(options?: { state?: 'visible' | 'hidden' }): Promise<void>;
     innerText(): Promise<string>;
     textContent(): Promise<string>;
     isDisabled(): Promise<boolean>;
@@ -902,12 +911,18 @@ function createPopupPage(serviceWorker: Worker): PopupPage {
         }
 
         return {
-            async waitFor() {
+            async waitFor(options: { state?: 'visible' | 'hidden' } = {}) {
+                const expectsVisible = options.state !== 'hidden';
+
                 await expect
-                    .poll(async () => (await getElements()).length, {
-                        timeout: 10_000,
-                    })
-                    .toBeGreaterThan(0);
+                    .poll(
+                        async () =>
+                            (await getElements()).some(
+                                (element) => element.visible,
+                            ),
+                        { timeout: 10_000 },
+                    )
+                    .toBe(expectsVisible);
             },
             async innerText() {
                 const [element] = await getElements();

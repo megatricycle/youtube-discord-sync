@@ -51,7 +51,25 @@ export function isManualSyncEntry(value: unknown): value is ManualSyncEntry {
     );
 }
 
-export function isRegistryState(value: unknown): value is RegistryState {
+/**
+ * A snapshot as it may have been stored by an older build.
+ *
+ * The collections added later are optional here because they predate them. The
+ * guard deliberately returns this rather than `RegistryState`: claiming the
+ * fields exist would make the loader's `?? {}` look redundant, and the compiler
+ * could no longer tell that filling them in is required.
+ */
+export type StoredRegistryState = Omit<
+    RegistryState,
+    'manualSyncs' | 'sourceOffsets'
+> & {
+    manualSyncs?: RegistryState['manualSyncs'];
+    sourceOffsets?: RegistryState['sourceOffsets'];
+};
+
+export function isStoredRegistryState(
+    value: unknown,
+): value is StoredRegistryState {
     if (!isRecord(value) || !isRecord(value.tabs)) {
         return false;
     }
@@ -60,17 +78,11 @@ export function isRegistryState(value: unknown): value is RegistryState {
         return false;
     }
 
-    const manualSyncs = value.manualSyncs ?? {};
-
-    if (!isRecord(manualSyncs)) {
+    if (value.manualSyncs !== undefined && !isRecord(value.manualSyncs)) {
         return false;
     }
 
-    // Absent from a snapshot that predates offset persistence; the loader fills
-    // it in.
-    const sourceOffsets = value.sourceOffsets ?? {};
-
-    if (!isRecord(sourceOffsets)) {
+    if (value.sourceOffsets !== undefined && !isRecord(value.sourceOffsets)) {
         return false;
     }
 
@@ -81,7 +93,7 @@ export function isRegistryState(value: unknown): value is RegistryState {
                 Array.isArray(tabIds) &&
                 tabIds.every((tabId) => isFiniteNumber(tabId)),
         ) &&
-        Object.values(manualSyncs).every(isManualSyncEntry) &&
-        Object.values(sourceOffsets).every(isFiniteNumber)
+        Object.values(value.manualSyncs ?? {}).every(isManualSyncEntry) &&
+        Object.values(value.sourceOffsets ?? {}).every(isFiniteNumber)
     );
 }

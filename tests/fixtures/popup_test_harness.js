@@ -123,6 +123,10 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                 className: element.getAttribute('class') ?? '',
                 style: element.getAttribute('style') ?? '',
                 title: element.getAttribute('title') ?? '',
+                // No client rects means the element is not rendered at all,
+                // which is what `waitFor({ state: 'visible' })` has to tell
+                // apart from "the selector matched something".
+                visible: element.getClientRects().length > 0,
             })),
         });
         return true;

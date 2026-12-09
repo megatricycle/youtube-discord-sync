@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    isRegistryState,
+    isStoredRegistryState,
     isTabEntry,
 } from '../../src/background/registryValidation';
 
@@ -48,36 +48,40 @@ describe('isTabEntry', () => {
     });
 });
 
-describe('isRegistryState', () => {
+describe('isStoredRegistryState', () => {
     it('keeps the sync sessions of a registry holding a pending source tab', () => {
         const pending = { ...youtubeEntry, status: 'pending' };
 
         expect(
-            isRegistryState({
+            isStoredRegistryState({
                 tabs: { '1': pending },
                 syncSessions: { '1': [2] },
                 manualSyncs: {},
+                sourceOffsets: {},
             }),
         ).toBe(true);
     });
 
     it('rejects a sync session that holds a non-number', () => {
         expect(
-            isRegistryState({
+            isStoredRegistryState({
                 tabs: {},
                 syncSessions: { '1': ['2'] },
                 manualSyncs: {},
+                sourceOffsets: {},
             }),
         ).toBe(false);
     });
 
-    it('accepts a snapshot that predates manual syncs', () => {
-        expect(isRegistryState({ tabs: {}, syncSessions: {} })).toBe(true);
+    it('accepts a snapshot that predates the later collections', () => {
+        expect(isStoredRegistryState({ tabs: {}, syncSessions: {} })).toBe(
+            true,
+        );
     });
 
     it('accepts a registry holding tuned offsets', () => {
         expect(
-            isRegistryState({
+            isStoredRegistryState({
                 tabs: {},
                 syncSessions: {},
                 manualSyncs: {},
@@ -88,11 +92,22 @@ describe('isRegistryState', () => {
 
     it('rejects a tuned offset that is not finite', () => {
         expect(
-            isRegistryState({
+            isStoredRegistryState({
                 tabs: {},
                 syncSessions: {},
                 manualSyncs: {},
                 sourceOffsets: { '1': Number.NaN },
+            }),
+        ).toBe(false);
+    });
+
+    it('rejects a collection whose own shape is wrong', () => {
+        expect(
+            isStoredRegistryState({
+                tabs: {},
+                syncSessions: {},
+                manualSyncs: {}, // present but not a record of entries
+                sourceOffsets: 3,
             }),
         ).toBe(false);
     });
