@@ -182,6 +182,11 @@ test('syncs a SPWN archive to a Discord channel', async () => {
         .poll(() => popup.locator('[data-sync-card]').style())
         .toContain('https://example.test/spwn-thumbnail.jpg');
 
+    // the offset reads the same as it does on YouTube
+    await expect
+        .poll(() => popup.getByRole('spinbutton').inputValue())
+        .toBe('3');
+
     const syncButton = popup.getByRole('button', {
         name: new RegExp(CHANNELS[0], 'i'),
     });
@@ -194,6 +199,8 @@ test('syncs a SPWN archive to a Discord channel', async () => {
     await dispatchTimeUpdate(spwnPage, '.vjs-tech');
     const eventTimestamp = await getSourceTimestamp(serviceWorker, spwnPage);
 
+    // chatDatetime is 23:59:57 and playback sits at 1s; the chat anchor is 6s
+    // before the video clock, so 23:59:57 + 1 - 3 + 6
     expect(eventTimestamp).toBe('2024-01-01T00:00:01.000Z');
 
     await expectLatestChatVisibility(discordPage, eventTimestamp, true);

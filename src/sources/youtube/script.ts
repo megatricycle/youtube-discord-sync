@@ -15,11 +15,9 @@ import {
 } from '../scaffold';
 
 /**
- * Viewer-side chat latency in seconds, subtracted from playback to reach where
- * the chat actually is. Tuned by feel rather than measured.
- *
- * SPWN's default is negative for the same correction; the two were tuned
- * independently, so changing one does not move the other.
+ * Seconds of chat lag, subtracted from playback. This anchor is already the
+ * video's own zero point, so it needs no correction; a source that anchors on a
+ * different clock compensates there instead of here.
  */
 const DEFAULT_OFFSET = 3;
 

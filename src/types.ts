@@ -50,6 +50,12 @@ export type SourceId = 'youtube' | 'spwn';
 /**
  * Playback-shift options. Every source uses both: `offset` shifts its timeline
  * when positioning Discord, `isPaused` suspends the fan-out.
+ *
+ * `offset` is in seconds of chat lag and is **subtracted** from the playback
+ * position when a timestamp is computed, so it means the same thing for every
+ * source and always reads positive. A source whose timestamp anchor is not the
+ * video's own zero point corrects for that separately, rather than encoding it
+ * in this value's sign.
  */
 export type SourceSyncOptions = {
     offset: number;

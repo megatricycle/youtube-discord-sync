@@ -165,6 +165,20 @@ async function fetchFields(
 }
 
 /**
+ * How far `chatDatetime` sits before the video's first frame, in seconds.
+ *
+ * The two SPWN timestamps mean different things: `chatDatetime` is the chat's
+ * own clock, `startAt` is the video clock. Every source's offset is defined
+ * against the video clock, so the chat anchor is converted onto it here rather
+ * than in the timestamp arithmetic.
+ *
+ * Inferred from the tuned offsets, not measured on a stream: `-3` against this
+ * anchor used to land on the same instant as `+3` against the video clock. If
+ * the anchor ever changes, re-derive it against a real stream.
+ */
+const CHAT_ANCHOR_LEAD_SECONDS = 6;
+
+/**
  * Reads the per-stream document and, best-effort, its event document.
  *
  * The video document is required. The event document only enriches the popup
@@ -203,10 +217,18 @@ function parseSpwnMetadata(
     eventFields: FirestoreFields | null,
     videoFields: FirestoreFields,
 ): SpwnMetadataResult {
-    const startDateTime =
+    // The chat's clock is the anchor, not the stream's `startAt`: Discord is
+    // scrolled to a point in the chat, and SPWN's chat starts from
+    // `chatDatetime`. It is converted onto the video clock so that the shared
+    // offset means the same thing here as it does on YouTube; `startAt` is
+    // already on that clock and needs no conversion.
+    const chatAnchor =
         timestampField(videoFields, 'chatDatetime') ??
-        timestampField(eventFields, 'chatDatetime') ??
-        timestampField(videoFields, 'startAt');
+        timestampField(eventFields, 'chatDatetime');
+    const startDateTime =
+        chatAnchor === null
+            ? timestampField(videoFields, 'startAt')
+            : new Date(chatAnchor.getTime() + CHAT_ANCHOR_LEAD_SECONDS * 1000);
 
     if (!startDateTime) {
         return {

@@ -17,11 +17,13 @@ import {
 } from './firestore';
 
 /**
- * SPWN's own chat overlay anchors at `chatDatetime`. The default starts three
- * seconds behind the timeline to match the expected chat lag; the popup can
- * still tune it.
+ * Seconds of chat lag, shown and tuned exactly like YouTube's.
+ *
+ * No per-source arithmetic: `parseSpwnMetadata` already puts this source's
+ * anchor on the video clock, so `getTimestamp` is the same formula here as it
+ * is on YouTube.
  */
-const DEFAULT_OFFSET = -3;
+const DEFAULT_OFFSET = 3;
 /** A live stream can turn into an archive while the tab stays open. */
 const ARCHIVE_RECHECK_MS = 30_000;
 /**
