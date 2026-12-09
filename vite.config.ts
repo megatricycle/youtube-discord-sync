@@ -54,6 +54,18 @@ export default defineConfig(() => {
         lint: {
             rules: {
                 'typescript/no-floating-promises': 'off',
+                'typescript/no-non-null-assertion': 'error',
+                'typescript/no-unnecessary-type-assertion': 'error',
+                'eslint/no-unused-vars': ['error', { args: 'after-used' }],
+                'eslint/max-depth': ['error', 4],
+                // Two candidate rules were measured and left out:
+                // - `typescript/no-unnecessary-condition` needs
+                //   `noUncheckedIndexedAccess`. Without it every
+                //   `state.tabs[id]` lookup is typed as always-defined, so the
+                //   rule reads the guards protecting a missing key as redundant
+                //   and would have them deleted.
+                // - `import/no-duplicates` resolves as a rule name but never
+                //   fires under this setup, so it would be dead configuration.
             },
             options: {
                 typeAware: true,
