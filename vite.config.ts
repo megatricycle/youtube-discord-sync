@@ -58,13 +58,19 @@ export default defineConfig(() => {
                 'typescript/no-unnecessary-type-assertion': 'error',
                 'eslint/no-unused-vars': ['error', { args: 'after-used' }],
                 'eslint/max-depth': ['error', 4],
-                // `typescript/no-unnecessary-condition` stays off.
-                // `noUncheckedIndexedAccess` cut its findings from 28 to 8, but
-                // the rest are still conditionals that are correct at runtime:
-                // `badges.ts` reads a module-scope flag that another call sets
-                // while it awaits, and `document.querySelector` is modelled as
-                // non-null. Acting on them would delete working guards, and
-                // suppressing each site would add more noise than signal.
+                // `typescript/no-unnecessary-condition` stays off, after being
+                // measured three times: 28 findings, then 6 once
+                // `noUncheckedIndexedAccess` made the index types honest, then
+                // 3 once the messaging response type admitted `undefined`, a
+                // `documentElement` guard the DOM types call dead was dropped,
+                // and `isRegistryState` stopped claiming fields it had not
+                // verified.
+                //
+                // The last 3 are the rule misfiring, not code to delete:
+                // `badges.ts` awaits while another call sets a module-scope
+                // flag it later reads, and `document.querySelector` is modelled
+                // as non-null. Acting on them would remove working guards, and
+                // suppressing each site adds more noise than signal.
                 //
                 // `import/no-duplicates` resolves as a rule name but never
                 // fires under this setup, so it would be dead configuration.

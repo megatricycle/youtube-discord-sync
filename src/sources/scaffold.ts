@@ -251,15 +251,11 @@ export function startInspectionLoop({
         window.addEventListener(event, scheduleInspect);
     }
 
-    const mutationRoot = document.documentElement;
-
-    if (mutationRoot) {
-        new MutationObserver(scheduleInspect).observe(mutationRoot, {
-            childList: true,
-            subtree: true,
-            characterData: true,
-        });
-    }
+    new MutationObserver(scheduleInspect).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+    });
 
     return { scheduleInspect };
 }

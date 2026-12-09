@@ -268,9 +268,11 @@ async function pushTunedOffset(
     }
 
     try {
+        // Chrome resolves `undefined` when the listener answers with nothing, so
+        // the response type has to admit it rather than promise a value.
         const response = await chrome.tabs.sendMessage<
             SourceContentMessage,
-            SourceOptionsResponse
+            SourceOptionsResponse | undefined
         >(tabId, { type: 'options_updated', offset: tunedOffset });
 
         await recordTimestamp(tabId, response?.timestamp ?? null);
@@ -305,7 +307,7 @@ async function handleUpdateSourceSyncOptions(
     try {
         const response = await chrome.tabs.sendMessage<
             SourceContentMessage,
-            SourceOptionsResponse
+            SourceOptionsResponse | undefined
         >(sourceTabId, { type: 'options_updated', offset });
         const timestamp = response?.timestamp ?? null;
 
