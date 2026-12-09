@@ -27,6 +27,18 @@ type SourcePageProps = {
     source: SourceId;
 };
 
+function isOwnedElsewhere(
+    discordTab: DiscordTab,
+    sourceTabId: number,
+): boolean {
+    const owner = discordTab.syncOwner;
+
+    return (
+        owner !== null &&
+        !(owner.kind === 'source' && owner.sourceTabId === sourceTabId)
+    );
+}
+
 /**
  * The popup page for any source tab. Source-specific copy and icon come from
  * `SOURCE_DESCRIPTORS`; everything else is shared.
@@ -145,16 +157,10 @@ export function SourcePage({ source }: SourcePageProps) {
                                         }
                                         syncing={syncing}
                                         paused={tabInformation.options.isPaused}
-                                        syncingElsewhere={
-                                            discordTab.syncOwner !== null &&
-                                            !(
-                                                discordTab.syncOwner.kind ===
-                                                    'source' &&
-                                                discordTab.syncOwner
-                                                    .sourceTabId ===
-                                                    tabInformation.id
-                                            )
-                                        }
+                                        syncingElsewhere={isOwnedElsewhere(
+                                            discordTab,
+                                            tabInformation.id,
+                                        )}
                                         disabled={discordTab.status === 'error'}
                                         onClick={() =>
                                             toggleSync(discordTab.id)

@@ -1,10 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FaPause, FaPlay } from 'react-icons/fa';
 import type { SourceMetadataBase, SourceSyncOptions } from '../../types';
 import { getPlaybackTimestamp, updateSourceSyncOptions } from '../utils/chrome';
 import { playbackTimestamp } from '../utils/queryKeys';
 import { invalidateSourceView } from '../utils/queries';
-import { ClearButton } from './ClearButton';
+import { SyncPauseButton } from './SyncPauseButton';
 
 type SourceSyncProps = {
     tabId: number;
@@ -73,21 +72,11 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
                                 </div>
                             )}
                         </div>
-                        <ClearButton
+                        <SyncPauseButton
+                            isPaused={options.isPaused}
+                            onToggle={handleTogglePause}
                             className="text-xl"
-                            aria-label={
-                                options.isPaused
-                                    ? 'Resume syncing'
-                                    : 'Pause syncing'
-                            }
-                            onClick={handleTogglePause}
-                        >
-                            {options.isPaused ? (
-                                <FaPlay aria-hidden />
-                            ) : (
-                                <FaPause aria-hidden />
-                            )}
-                        </ClearButton>
+                        />
                     </div>
                 </div>
             </div>

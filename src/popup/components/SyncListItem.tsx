@@ -1,10 +1,9 @@
 import clsx from 'clsx';
-import type { ReactNode } from 'react';
 import type { IconType } from 'react-icons';
 import { FaSyncAlt } from 'react-icons/fa';
 
 type SyncListItemProps = {
-    icon?: IconType | ReactNode;
+    icon?: IconType;
     iconClassName?: string;
     label: string;
     ariaLabel?: string;
@@ -38,15 +37,12 @@ export function SyncListItem({
             onClick={isDisabled ? undefined : onClick}
         >
             <span className="overflow-hidden text-ellipsis flex min-w-0 flex-1 items-center gap-2">
-                {Icon &&
-                    (typeof Icon === 'function' ? (
-                        <Icon
-                            aria-hidden
-                            className={clsx('size-4 shrink-0', iconClassName)}
-                        />
-                    ) : (
-                        Icon
-                    ))}
+                {Icon && (
+                    <Icon
+                        aria-hidden
+                        className={clsx('size-4 shrink-0', iconClassName)}
+                    />
+                )}
                 <span className="overflow-hidden text-ellipsis">{label}</span>
             </span>
             {showSyncStatus && (

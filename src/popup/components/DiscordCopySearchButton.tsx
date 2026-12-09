@@ -1,26 +1,23 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { FaCheck, FaRegCopy } from 'react-icons/fa';
 import { getPlaybackTimestamp } from '../utils/chrome';
+import { formatLocalDate } from '../utils/dateTime';
 import { playbackTimestamp } from '../utils/queryKeys';
 import { Button } from './Button';
 
+export type DiscordSearchTime =
+    | { kind: 'source'; sourceTabId: number }
+    | { kind: 'manual'; timestamp: string };
+
 type DiscordCopySearchButtonProps = {
     channelName: string | null;
-    tabId?: number;
-    timestamp?: string | null;
+    time: DiscordSearchTime;
 };
 
 const FEEDBACK_MS = 1500;
 
 type CopyStatus = 'idle' | 'copied' | 'failed';
-
-function formatDiscordDay(date: Date): string {
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${date.getFullYear()}-${month}-${day}`;
-}
 
 function discordSearchQuery(
     timestamp: string,
@@ -32,26 +29,28 @@ function discordSearchQuery(
         return null;
     }
 
-    const day = `during:${formatDiscordDay(date)}`;
+    const day = `during:${formatLocalDate(date)}`;
 
     return channelName ? `${day} in:${channelName}` : day;
 }
 
 export function DiscordCopySearchButton({
-    tabId,
-    timestamp: timestampProp,
     channelName,
+    time,
 }: DiscordCopySearchButtonProps) {
     const [status, setStatus] = useState<CopyStatus>('idle');
 
-    const { data: queriedTimestamp } = useQuery({
-        queryKey: playbackTimestamp(tabId),
-        queryFn: () => getPlaybackTimestamp(tabId!),
-        enabled: tabId !== undefined,
+    const sourceTabId = time.kind === 'source' ? time.sourceTabId : undefined;
+
+    const { data: liveTimestamp } = useQuery({
+        queryKey: playbackTimestamp(sourceTabId),
+        queryFn:
+            sourceTabId === undefined
+                ? skipToken
+                : () => getPlaybackTimestamp(sourceTabId),
     });
 
-    const timestamp =
-        timestampProp !== undefined ? timestampProp : queriedTimestamp;
+    const timestamp = time.kind === 'manual' ? time.timestamp : liveTimestamp;
 
     const query =
         timestamp === null || timestamp === undefined

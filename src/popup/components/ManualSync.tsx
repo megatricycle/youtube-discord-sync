@@ -1,19 +1,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { FaDiscord, FaPause, FaPlay, FaTimes } from 'react-icons/fa';
 import type { ManualSyncInformation } from '../../types';
 import {
     getManualSync,
     stopManualSync,
     updateManualSync,
 } from '../utils/chrome';
+import { formatLocalDateTimeInput } from '../utils/dateTime';
 import { manualSync, queryKeys } from '../utils/queryKeys';
 import { invalidateSyncState, pollWhileHealthy, RETRY } from '../utils/queries';
-import { Button } from './Button';
-import { ClearButton } from './ClearButton';
-import { DiscordCopySearchButton } from './DiscordCopySearchButton';
+import { DiscordChannelHeader } from './DiscordChannelHeader';
 import { ErrorPage } from './ErrorPage';
 import { Loading } from './Loading';
+import { SyncControls } from './SyncControls';
+import { SyncPauseButton } from './SyncPauseButton';
 
 /** Faster than the tab-information poll so the read-only clock ticks smoothly. */
 const MANUAL_SYNC_REFETCH_MS = 500;
@@ -22,17 +22,6 @@ type ManualSyncProps = {
     discordTabId: number;
     channelName: string | null;
 };
-
-/** Formats an ISO instant as the local value a `datetime-local` input expects. */
-function toLocalInputValue(iso: string): string {
-    const date = new Date(iso);
-    const pad = (value: number) => String(value).padStart(2, '0');
-
-    return (
-        `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-        `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-    );
-}
 
 /**
  * The page shown when a Discord tab is driven by a user-supplied clock. The
@@ -63,7 +52,7 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
 
     useEffect(() => {
         if (manualSyncState?.isPaused) {
-            setDraft(toLocalInputValue(manualSyncState.currentDateTime));
+            setDraft(formatLocalDateTimeInput(manualSyncState.currentDateTime));
         }
     }, [manualSyncState?.isPaused, manualSyncState?.currentDateTime]);
 
@@ -116,29 +105,18 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
     }
 
     const inputValue = playing
-        ? toLocalInputValue(manualSyncState.currentDateTime)
+        ? formatLocalDateTimeInput(manualSyncState.currentDateTime)
         : draft;
 
     return (
         <div className="h-full overflow-y-auto scrollbar-themed">
             <div className="min-h-full flex flex-col">
                 <div className="px-4 py-8 flex flex-col items-center justify-center gap-4">
-                    <ClearButton
-                        type="button"
+                    <SyncPauseButton
+                        isPaused={manualSyncState.isPaused}
+                        onToggle={handleTogglePause}
                         className="text-3xl"
-                        aria-label={
-                            manualSyncState.isPaused
-                                ? 'Resume syncing'
-                                : 'Pause syncing'
-                        }
-                        onClick={handleTogglePause}
-                    >
-                        {manualSyncState.isPaused ? (
-                            <FaPlay aria-hidden />
-                        ) : (
-                            <FaPause aria-hidden />
-                        )}
-                    </ClearButton>
+                    />
                     <label className="sr-only" htmlFor="manual-sync-datetime">
                         Date and time
                     </label>
@@ -156,29 +134,18 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
                 </div>
                 <hr className="m-0" />
                 <div className="p-4 grow flex flex-col justify-between">
-                    <div className="font-bold flex min-w-0 items-center gap-2 text-nowrap overflow-hidden shrink-0">
-                        <FaDiscord
-                            aria-hidden
-                            className="size-4 shrink-0 text-brand-discord"
-                        />
-                        <span className="overflow-hidden text-ellipsis">
-                            {channelName ?? ''}
-                        </span>
-                    </div>
-                    <div className="flex justify-between items-center w-full gap-4 shrink-0">
-                        <Button
-                            type="button"
-                            className="flex items-center gap-x-1 text-xs"
-                            onClick={handleStop}
-                        >
-                            <FaTimes aria-hidden />
-                            <span>Stop syncing</span>
-                        </Button>
-                        <DiscordCopySearchButton
-                            timestamp={manualSyncState.currentDateTime}
-                            channelName={channelName}
-                        />
-                    </div>
+                    <DiscordChannelHeader
+                        channelName={channelName}
+                        className="shrink-0"
+                    />
+                    <SyncControls
+                        onStop={handleStop}
+                        channelName={channelName}
+                        searchTime={{
+                            kind: 'manual',
+                            timestamp: manualSyncState.currentDateTime,
+                        }}
+                    />
                 </div>
             </div>
         </div>

@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FaDiscord, FaTimes } from 'react-icons/fa';
 import type { DiscordTabInformation, SourceTabInformation } from '../../types';
 import {
     getDiscordTabInformation,
@@ -10,13 +9,13 @@ import {
 import { invalidateSyncState, pollWhileHealthy, RETRY } from '../utils/queries';
 import { queryKeys, sourceTabInformation } from '../utils/queryKeys';
 import { hasMetadata } from '../utils/tabInformation';
-import { Button } from './Button';
-import { DiscordCopySearchButton } from './DiscordCopySearchButton';
+import { DiscordChannelHeader } from './DiscordChannelHeader';
 import { DiscordSyncSelector } from './DiscordSyncSelector';
 import { ErrorPage } from './ErrorPage';
 import { Loading } from './Loading';
 import { ManualSync } from './ManualSync';
 import { SourceSync } from './SourceSync';
+import { SyncControls } from './SyncControls';
 
 export function Discord() {
     const queryClient = useQueryClient();
@@ -101,29 +100,17 @@ export function Discord() {
             />
             <hr className="m-0" />
             <div className="p-4 flex flex-col justify-between grow">
-                <div className="font-bold flex min-w-0 items-center gap-2 text-nowrap overflow-hidden">
-                    <FaDiscord
-                        aria-hidden
-                        className="size-4 shrink-0 text-brand-discord"
-                    />
-                    <span className="overflow-hidden text-ellipsis">
-                        {tabInformation.channelName ?? ''}
-                    </span>
-                </div>
-                <div className="flex justify-between items-center w-full">
-                    <Button
-                        type="button"
-                        className="flex shrink-0 items-center gap-x-1 text-xs"
-                        onClick={handleStopSourceSync}
-                    >
-                        <FaTimes aria-hidden />
-                        <span>Stop syncing</span>
-                    </Button>
-                    <DiscordCopySearchButton
-                        tabId={sourceInformation.id}
-                        channelName={tabInformation.channelName}
-                    />
-                </div>
+                <DiscordChannelHeader
+                    channelName={tabInformation.channelName}
+                />
+                <SyncControls
+                    onStop={handleStopSourceSync}
+                    channelName={tabInformation.channelName}
+                    searchTime={{
+                        kind: 'source',
+                        sourceTabId: sourceInformation.id,
+                    }}
+                />
             </div>
         </div>
     );

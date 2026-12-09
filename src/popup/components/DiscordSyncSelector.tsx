@@ -1,4 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
+import type { IconType } from 'react-icons';
 import { FaClock } from 'react-icons/fa';
 import type { SourceTabInformationValid } from '../../types';
 import {
@@ -18,6 +20,12 @@ import { TitleBar } from './TitleBar';
 type DiscordSyncSelectorProps = {
     discordTabId: number;
 };
+
+const ManualSyncIcon: IconType = ({ className }) => (
+    <span className={clsx('flex items-center justify-center', className)}>
+        <FaClock aria-hidden className="size-3" />
+    </span>
+);
 
 export function DiscordSyncSelector({
     discordTabId,
@@ -100,14 +108,7 @@ export function DiscordSyncSelector({
                         ))}
                         <li>
                             <SyncListItem
-                                icon={
-                                    <span className="flex size-4 shrink-0 items-center justify-center">
-                                        <FaClock
-                                            aria-hidden
-                                            className="size-3"
-                                        />
-                                    </span>
-                                }
+                                icon={ManualSyncIcon}
                                 label="Sync manually"
                                 showSyncStatus={false}
                                 onClick={handleManualSync}
