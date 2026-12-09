@@ -108,7 +108,7 @@ function run(): void {
         return document.querySelector('video');
     }
 
-    async function loadMetadata(locationInfo: SpwnLocation): Promise<void> {
+    async function loadMetadata(spwnLocation: SpwnLocation): Promise<void> {
         const generation = ++requestGeneration;
 
         abortController?.abort();
@@ -126,8 +126,8 @@ function run(): void {
             }
 
             try {
-                const result = await fetchSpwnMetadata(
-                    locationInfo,
+                const metadataResult = await fetchSpwnMetadata(
+                    spwnLocation,
                     controller.signal,
                 );
 
@@ -137,10 +137,10 @@ function run(): void {
 
                 abortController = null;
 
-                switch (result.kind) {
+                switch (metadataResult.kind) {
                     case 'ready':
-                        metadata = result.metadata;
-                        itemKey = result.itemKey;
+                        metadata = metadataResult.metadata;
+                        itemKey = metadataResult.itemKey;
                         status = 'active';
                         error = null;
                         pendingRetry.stop();
@@ -154,7 +154,7 @@ function run(): void {
                     case 'malformed':
                         metadata = null;
                         status = 'error';
-                        error = result.message;
+                        error = metadataResult.message;
                         pendingRetry.stop();
                         break;
                 }
@@ -208,10 +208,10 @@ function run(): void {
      */
     function inspect(force = false): void {
         const href = location.href;
-        const locationInfo = parseLocation();
+        const spwnLocation = parseLocation();
         const video = findVideoElement();
-        const signature = `${href}\n${locationInfo?.eventId ?? ''}:${
-            locationInfo?.vid ?? ''
+        const signature = `${href}\n${spwnLocation?.eventId ?? ''}:${
+            spwnLocation?.vid ?? ''
         }`;
 
         if (gate.isRedundant(signature, force, video !== videoStreamElement)) {
@@ -233,7 +233,7 @@ function run(): void {
             pendingRetry.stop();
         }
 
-        if (!locationInfo) {
+        if (!spwnLocation) {
             metadata = null;
 
             if (isPendingLocation()) {
@@ -252,7 +252,7 @@ function run(): void {
             return;
         }
 
-        const key = `${locationInfo.eventId}:${locationInfo.vid}`;
+        const key = `${spwnLocation.eventId}:${spwnLocation.vid}`;
 
         if (loadedKey === key) {
             // Metadata is already known, in flight, or failed for this URL.
@@ -265,7 +265,7 @@ function run(): void {
         status = 'pending';
         error = null;
         loadedKey = key;
-        void loadMetadata(locationInfo);
+        void loadMetadata(spwnLocation);
 
         reporter.report(null);
     }

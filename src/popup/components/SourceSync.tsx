@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { SourceMetadataBase, SourceSyncOptions } from '../../types';
+import type { SourceCardMetadata, SourceSyncOptions } from '../../types';
 import { getPlaybackTimestamp, updateSourceSyncOptions } from '../utils/chrome';
 import { playbackTimestamp } from '../utils/queryKeys';
 import { invalidateSourceView } from '../utils/queries';
@@ -7,10 +7,7 @@ import { SyncPauseButton } from './SyncPauseButton';
 
 type SourceSyncProps = {
     tabId: number;
-    metadata: Pick<SourceMetadataBase, 'title'> & {
-        thumbnail?: string | null;
-        channelTitle?: string | null;
-    };
+    metadata: SourceCardMetadata;
     options: SourceSyncOptions;
 };
 

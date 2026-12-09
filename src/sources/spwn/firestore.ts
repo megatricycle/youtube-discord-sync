@@ -77,22 +77,22 @@ function stringField(
     fields: FirestoreFields | null,
     key: string,
 ): string | null {
-    const value = fields?.[key];
+    const field = fields?.[key];
 
-    return value && 'stringValue' in value ? value.stringValue : null;
+    return field && 'stringValue' in field ? field.stringValue : null;
 }
 
 function timestampField(
     fields: FirestoreFields | null,
     key: string,
 ): Date | null {
-    const value = fields?.[key];
+    const field = fields?.[key];
 
-    if (!value || !('timestampValue' in value)) {
+    if (!field || !('timestampValue' in field)) {
         return null;
     }
 
-    const date = new Date(value.timestampValue);
+    const date = new Date(field.timestampValue);
 
     return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -101,18 +101,18 @@ function numberField(
     fields: FirestoreFields | null,
     key: string,
 ): number | null {
-    const value = fields?.[key];
+    const field = fields?.[key];
 
-    if (!value) {
+    if (!field) {
         return null;
     }
 
-    if ('integerValue' in value) {
-        return Number(value.integerValue);
+    if ('integerValue' in field) {
+        return Number(field.integerValue);
     }
 
-    if ('doubleValue' in value) {
-        return value.doubleValue;
+    if ('doubleValue' in field) {
+        return field.doubleValue;
     }
 
     return null;
@@ -123,13 +123,13 @@ function referenceIdField(
     fields: FirestoreFields | null,
     key: string,
 ): string | null {
-    const value = fields?.[key];
+    const field = fields?.[key];
 
-    if (!value || !('referenceValue' in value)) {
+    if (!field || !('referenceValue' in field)) {
         return null;
     }
 
-    const segments = value.referenceValue.split('/');
+    const segments = field.referenceValue.split('/');
 
     return segments[segments.length - 1] ?? null;
 }
@@ -179,22 +179,22 @@ export async function fetchSpwnMetadata(
         eventId,
     )}/videos/${encodeURIComponent(vid)}`;
 
-    const [video, event] = await Promise.allSettled([
+    const [videoResult, eventResult] = await Promise.allSettled([
         fetchFields(videoPath, signal),
         fetchFields(`/events/${encodeURIComponent(eventId)}`, signal),
     ]);
 
-    if (video.status === 'rejected') {
-        throw video.reason instanceof Error
-            ? video.reason
-            : new Error(String(video.reason));
+    if (videoResult.status === 'rejected') {
+        throw videoResult.reason instanceof Error
+            ? videoResult.reason
+            : new Error(String(videoResult.reason));
     }
 
     return parseSpwnMetadata(
         eventId,
         vid,
-        event.status === 'fulfilled' ? event.value : null,
-        video.value,
+        eventResult.status === 'fulfilled' ? eventResult.value : null,
+        videoResult.value,
     );
 }
 

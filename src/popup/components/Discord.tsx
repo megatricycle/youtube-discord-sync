@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DiscordTabInformation, SourceTabInformation } from '../../types';
 import {
     getDiscordTabInformation,
@@ -51,9 +51,14 @@ export function Discord() {
         error: sourceInformationError,
         isLoading: sourceInformationIsLoading,
     } = useQuery<SourceTabInformation>({
-        queryKey: sourceTabInformation(syncingSourceTabId!),
-        queryFn: () => getSourceTabInformation(syncingSourceTabId!),
-        enabled: syncingSourceTabId !== null,
+        queryKey:
+            syncingSourceTabId === null
+                ? queryKeys.sourceTabInformation
+                : sourceTabInformation(syncingSourceTabId),
+        queryFn:
+            syncingSourceTabId === null
+                ? skipToken
+                : () => getSourceTabInformation(syncingSourceTabId),
         ...RETRY,
         refetchInterval: (query) => pollWhileHealthy(query),
     });

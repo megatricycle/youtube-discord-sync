@@ -153,21 +153,21 @@ async function resolveTabContext(tabId: number): Promise<TabContext> {
             const source = findSourceForHostname(hostname);
 
             if (source) {
-                return { type: source };
+                return { kind: source };
             }
 
             if (
                 hostname === 'discord.com' ||
                 hostname.endsWith('.discord.com')
             ) {
-                return { type: 'discord' };
+                return { kind: 'discord' };
             }
         }
     } catch {
         // A missing tab or an unparseable URL means "not ours".
     }
 
-    return { type: 'other' };
+    return { kind: 'other' };
 }
 
 async function forwardTimestamp(

@@ -20,6 +20,11 @@ export type SpwnMetadata = SourceMetadataBase & {
     isLivestream: boolean;
 };
 
+export type SourceCardMetadata = Pick<SourceMetadataBase, 'title'> & {
+    thumbnail?: string | null;
+    channelTitle?: string | null;
+};
+
 /**
  * The same metadata in a storage-friendly shape. `chrome.storage.session`
  * serializes values as JSON, so `Date` fields have to cross that boundary as
@@ -206,7 +211,7 @@ export type DiscordContentMessage = {
 /* Popup <-> background                                                        */
 /* -------------------------------------------------------------------------- */
 
-export type TabContext = { type: SourceId | 'discord' | 'other' };
+export type TabContext = { kind: SourceId | 'discord' | 'other' };
 
 export type SourceTabInformationBase = {
     id: number;

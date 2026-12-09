@@ -73,7 +73,7 @@ export function DiscordCopySearchButton({
         }
     }
 
-    function initializeStatusTimer() {
+    function scheduleStatusReset() {
         if (status === 'idle') {
             return;
         }
@@ -83,7 +83,7 @@ export function DiscordCopySearchButton({
         return () => clearTimeout(timer);
     }
 
-    useEffect(initializeStatusTimer, [status]);
+    useEffect(scheduleStatusReset, [status]);
 
     const label =
         status === 'copied'

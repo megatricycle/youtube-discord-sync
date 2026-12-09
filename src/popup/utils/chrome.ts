@@ -50,7 +50,7 @@ export async function getTabContext(
         tabId,
     });
 
-    return context ?? { type: 'other' };
+    return context ?? { kind: 'other' };
 }
 
 /**
@@ -61,16 +61,16 @@ export async function getTabContext(
 export async function getSourceTabInformation(
     tabId: NonNullable<chrome.tabs.Tab['id']>,
 ): Promise<SourceTabInformation> {
-    const tabInformation = await sendRequest<SourceTabInformation>({
+    const response = await sendRequest<SourceTabInformation>({
         type: 'get_source_tab_information',
         tabId,
     });
 
-    if (!tabInformation) {
+    if (!response) {
         throw new Error('Failed to fetch tab information');
     }
 
-    return tabInformation;
+    return response;
 }
 
 export async function getDiscordTabs(): Promise<DiscordTab[]> {
@@ -90,16 +90,16 @@ export async function getSourceTabs(): Promise<SourceTabInformationValid[]> {
 export async function getDiscordTabInformation(
     tabId: NonNullable<chrome.tabs.Tab['id']>,
 ): Promise<DiscordTabInformation> {
-    const tabInformation = await sendRequest<DiscordTabInformation>({
+    const response = await sendRequest<DiscordTabInformation>({
         type: 'get_discord_tab_information',
         tabId,
     });
 
-    if (!tabInformation) {
+    if (!response) {
         throw new Error('Failed to fetch tab information');
     }
 
-    return tabInformation;
+    return response;
 }
 
 export async function getPlaybackTimestamp(

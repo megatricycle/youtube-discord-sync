@@ -127,12 +127,12 @@ const ready: Promise<void> = chrome.storage.session
 let queue: Promise<unknown> = ready;
 
 /** Serializes read-modify-write cycles so concurrent reports cannot be lost. */
-async function mutate<T>(update: () => T): Promise<T> {
+async function mutate<T>(applyChange: () => T): Promise<T> {
     await ready;
 
     let result!: T;
     const operation = queue.then(async () => {
-        result = update();
+        result = applyChange();
         await persist();
         notifyMutationListeners();
     });
@@ -170,18 +170,21 @@ function findSyncOwner(discordTabId: number): SyncOwner {
     return sourceTabId === null ? null : { kind: 'source', sourceTabId };
 }
 
-function isOwnedByAnother(discordTabId: number, self: SyncOwner): boolean {
+function isOwnedByAnother(
+    discordTabId: number,
+    requestedOwner: SyncOwner,
+): boolean {
     const owner = findSyncOwner(discordTabId);
 
     if (owner === null) {
         return false;
     }
 
-    if (owner.kind === 'source' && self?.kind === 'source') {
-        return owner.sourceTabId !== self.sourceTabId;
+    if (owner.kind === 'source' && requestedOwner?.kind === 'source') {
+        return owner.sourceTabId !== requestedOwner.sourceTabId;
     }
 
-    return owner.kind !== self?.kind;
+    return owner.kind !== requestedOwner?.kind;
 }
 
 /** `/channels/{guild}/{channel}` - a thread id is not part of the identity. */

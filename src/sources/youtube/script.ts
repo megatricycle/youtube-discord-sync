@@ -86,9 +86,9 @@ function run(): void {
      */
     function inspect(force = false): void {
         const href = location.href;
-        const source = microformatSource();
+        const rawMicroformat = microformatSource();
         const video = document.querySelector<HTMLVideoElement>('.video-stream');
-        const signature = `${href}\n${source ?? ''}`;
+        const signature = `${href}\n${rawMicroformat ?? ''}`;
 
         if (gate.isRedundant(signature, force, video !== videoStreamElement)) {
             return;
@@ -112,11 +112,11 @@ function run(): void {
             return;
         }
 
-        const result = parseMetadata(source);
+        const metadataResult = parseMetadata(rawMicroformat);
 
-        switch (result.kind) {
+        switch (metadataResult.kind) {
             case 'ready':
-                metadata = result.metadata;
+                metadata = metadataResult.metadata;
                 status = 'active';
                 error = null;
                 pendingRetry.stop();
@@ -136,7 +136,7 @@ function run(): void {
             case 'malformed':
                 metadata = null;
                 status = 'error';
-                error = result.message;
+                error = metadataResult.message;
                 pendingRetry.stop();
                 break;
         }
@@ -205,15 +205,15 @@ type MetadataParseResult =
     | { kind: 'not-yet' }
     | { kind: 'malformed'; message: string };
 
-function parseMetadata(source: string | null): MetadataParseResult {
-    if (!source) {
+function parseMetadata(rawMicroformat: string | null): MetadataParseResult {
+    if (!rawMicroformat) {
         return { kind: 'not-yet' };
     }
 
     let parsedMicroformat: unknown;
 
     try {
-        parsedMicroformat = JSON.parse(source);
+        parsedMicroformat = JSON.parse(rawMicroformat);
     } catch (parseError) {
         return {
             kind: 'malformed',

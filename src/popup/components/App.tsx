@@ -24,11 +24,11 @@ function App() {
             // The background decides from the tab's URL, not from whether a
             // content script registered, so an unreachable tab still reaches
             // the page that reports the problem.
-            const { type } = await getTabContext(tab.id);
+            const { kind } = await getTabContext(tab.id);
 
             // A source id routes to that source's own page; everything else is
             // the Discord target or a page the extension does not handle.
-            setMode(type === 'other' ? 'default' : type);
+            setMode(kind === 'other' ? 'default' : kind);
         }
 
         run();

@@ -4,15 +4,15 @@ const BADGE_TEXT = '\u25CF';
 
 // The badge APIs only accept a raw color string and the service worker has no
 // CSS, so these mirror `--color-syncing` / `--color-paused` in popup/theme.css.
-const ACTIVE_COLOR = '#34d399';
+const PLAYING_COLOR = '#34d399';
 const PAUSED_COLOR = '#a3a3a3';
 
-type BadgeState = 'active' | 'paused';
+type BadgeState = 'playing' | 'paused';
 
 const applied = new Map<number, BadgeState>();
 
 async function applyBadge(tabId: number, state: BadgeState): Promise<void> {
-    const color = state === 'active' ? ACTIVE_COLOR : PAUSED_COLOR;
+    const color = state === 'playing' ? PLAYING_COLOR : PAUSED_COLOR;
 
     await Promise.all([
         chrome.action.setBadgeText({ tabId, text: BADGE_TEXT }),
@@ -31,7 +31,7 @@ async function refreshOnce(): Promise<void> {
     const desired = new Map<number, BadgeState>();
 
     for (const target of await getSyncBadgeTargets()) {
-        desired.set(target.tabId, target.paused ? 'paused' : 'active');
+        desired.set(target.tabId, target.paused ? 'paused' : 'playing');
     }
 
     const updates: Promise<void>[] = [];
