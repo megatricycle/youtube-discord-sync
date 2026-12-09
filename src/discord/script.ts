@@ -4,6 +4,7 @@ import type {
     DiscordTabReport,
     TabStatus,
 } from '../types';
+import { latestMessageIndexAtOrBefore } from '../shared/chatTimeline';
 import { isRecord } from '../shared/guards';
 
 function isDiscordContentMessage(
@@ -78,17 +79,15 @@ function scrollToTimestamp(timestamp: string): void {
         return;
     }
 
-    const chatElements = Array.from(
-        document.querySelectorAll<HTMLTimeElement>(
-            `main div[class*='scroller'] time[datetime]`,
-        ),
-    ).filter((chatElement) => {
-        const dateTime = chatElement.getAttribute('datetime');
-
-        return dateTime !== null && new Date(dateTime) <= new Date(timestamp);
-    });
-
-    const closestTimeElement = chatElements[chatElements.length - 1];
+    const timeElements = Array.from(
+        scroller.querySelectorAll<HTMLTimeElement>('time[datetime]'),
+    );
+    const latestIndex = latestMessageIndexAtOrBefore(
+        timeElements.map((element) => element.getAttribute('datetime')),
+        timestamp,
+    );
+    const closestTimeElement =
+        latestIndex === null ? undefined : timeElements[latestIndex];
 
     if (!closestTimeElement) {
         // Nothing old enough has rendered yet: jump up a full viewport so

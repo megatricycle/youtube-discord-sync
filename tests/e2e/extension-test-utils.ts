@@ -31,6 +31,12 @@ import {
     type Worker,
 } from 'playwright';
 import { expect } from 'vitest';
+import { latestMessageIndexAtOrBefore } from '../../src/shared/chatTimeline';
+import type {
+    ManualSyncInformation,
+    PlaybackTimestampResponse,
+    PopupRequest,
+} from '../../src/types';
 
 type ExtensionChromeApi = {
     tabs: {
@@ -443,7 +449,7 @@ async function isTabRegistered(
     tabId: number,
     kind: 'youtube' | 'discord',
 ): Promise<boolean> {
-    const request =
+    const request: PopupRequest =
         kind === 'youtube'
             ? { type: 'get_source_tab_information', tabId }
             : { type: 'get_discord_tab_information', tabId };
@@ -462,7 +468,7 @@ async function isTabRegistered(
  */
 async function sendExtensionRequest<T>(
     serviceWorker: Worker,
-    request: unknown,
+    request: PopupRequest,
 ): Promise<T | null> {
     const page = await getExtensionBridgePage(serviceWorker);
 
@@ -500,7 +506,7 @@ async function readPlaybackTimestamp(
     serviceWorker: Worker,
     tabId: number,
 ): Promise<string | null> {
-    const response = await sendExtensionRequest<{ timestamp: string | null }>(
+    const response = await sendExtensionRequest<PlaybackTimestampResponse>(
         serviceWorker,
         { type: 'get_playback_timestamp', tabId },
     );
@@ -517,9 +523,10 @@ export async function getManualSyncTimestamp(
     discordPage: Page,
 ): Promise<string | null> {
     const tabId = await getTabId(serviceWorker, discordPage.url());
-    const response = await sendExtensionRequest<{
-        currentDateTime: string;
-    } | null>(serviceWorker, { type: 'get_manual_sync', tabId });
+    const response = await sendExtensionRequest<ManualSyncInformation>(
+        serviceWorker,
+        { type: 'get_manual_sync', tabId },
+    );
 
     return response?.currentDateTime ?? null;
 }
@@ -655,36 +662,40 @@ export async function isLatestChatVisible(
     page: Page,
     timestamp: string,
 ): Promise<boolean> {
-    return page
-        .locator('main div[class*="scroller"]')
-        .evaluate(async (scroller, eventTimestamp) => {
-            const chats = Array.from(
-                scroller.querySelectorAll<HTMLTimeElement>('time[datetime]'),
-            ).filter((chat) => {
-                const chatTimestamp = chat.getAttribute('datetime');
-                return (
-                    chatTimestamp !== null &&
-                    new Date(chatTimestamp).getTime() <=
-                        new Date(eventTimestamp).getTime()
-                );
-            });
-            const latestChat = chats[chats.length - 1]?.closest('li');
+    const scroller = page.locator('main div[class*="scroller"]');
 
-            if (!latestChat) {
-                return false;
-            }
+    const datetimes = await scroller.evaluate((element) =>
+        Array.from(element.querySelectorAll('time[datetime]')).map((time) =>
+            time.getAttribute('datetime'),
+        ),
+    );
 
-            return new Promise<boolean>((resolve) => {
-                const observer = new IntersectionObserver(
-                    ([entry]) => {
-                        observer.disconnect();
-                        resolve(entry.isIntersecting);
-                    },
-                    { root: scroller },
-                );
-                observer.observe(latestChat);
-            });
-        }, timestamp);
+    const latestIndex = latestMessageIndexAtOrBefore(datetimes, timestamp);
+
+    if (latestIndex === null) {
+        return false;
+    }
+
+    return scroller.evaluate(async (element, messageIndex) => {
+        const message = element
+            .querySelectorAll('time[datetime]')
+            [messageIndex]?.closest('li');
+
+        if (!message) {
+            return false;
+        }
+
+        return new Promise<boolean>((resolve) => {
+            const observer = new IntersectionObserver(
+                ([entry]) => {
+                    observer.disconnect();
+                    resolve(entry.isIntersecting);
+                },
+                { root: element },
+            );
+            observer.observe(message);
+        });
+    }, latestIndex);
 }
 
 /** Polls `isLatestChatVisible` until it reaches the expected state. */
