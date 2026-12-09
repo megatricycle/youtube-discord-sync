@@ -3,7 +3,7 @@ import { FaYoutube } from 'react-icons/fa';
 import type { SourceId } from '../../types';
 import { SpwnIcon } from '../components/SpwnIcon';
 
-export type SourceDescriptor = {
+type SourceDescriptor = {
     label: string;
     icon: IconType;
     /** Tailwind text color for the source's icon. */

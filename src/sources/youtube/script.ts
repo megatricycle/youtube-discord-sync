@@ -280,11 +280,10 @@ function parseMetadata(rawMicroformat: string | null): MetadataParseResult {
     const publication = firstPublication;
     const endDateValue = publication.endDate;
 
-    if (!endDateValue) {
-        return { kind: 'not-a-vod' };
-    }
-
-    if (typeof endDateValue !== 'string' && typeof endDateValue !== 'number') {
+    if (
+        !endDateValue ||
+        (typeof endDateValue !== 'string' && typeof endDateValue !== 'number')
+    ) {
         return { kind: 'not-a-vod' };
     }
 
@@ -321,10 +320,6 @@ function parseMetadata(rawMicroformat: string | null): MetadataParseResult {
             title,
             channelTitle,
             thumbnail,
-            isLivestream:
-                typeof publication.isLiveBroadcast === 'boolean'
-                    ? publication.isLiveBroadcast
-                    : false,
             startDateTime,
             endDateTime,
             isPremiere,

@@ -11,13 +11,11 @@ export type SourceMetadataBase = {
 export type YouTubeMetadata = SourceMetadataBase & {
     thumbnail: string | null;
     channelTitle: string;
-    isLivestream: boolean;
     isPremiere: boolean;
 };
 
 export type SpwnMetadata = SourceMetadataBase & {
     thumbnail: string | null;
-    isLivestream: boolean;
 };
 
 export type SourceCardMetadata = Pick<SourceMetadataBase, 'title'> & {
@@ -247,21 +245,6 @@ export type SpwnTabInformationValid = Omit<SpwnTabInformation, 'metadata'> & {
 export type SourceTabInformationValid =
     | YouTubeTabInformationValid
     | SpwnTabInformationValid;
-
-export type YouTubeTabInformationInvalid = Omit<
-    YouTubeTabInformation,
-    'metadata'
-> & {
-    metadata: null;
-};
-
-export type SpwnTabInformationInvalid = Omit<SpwnTabInformation, 'metadata'> & {
-    metadata: null;
-};
-
-export type SourceTabInformationInvalid =
-    | YouTubeTabInformationInvalid
-    | SpwnTabInformationInvalid;
 
 export type SyncOwner =
     | { kind: 'source'; sourceTabId: number }

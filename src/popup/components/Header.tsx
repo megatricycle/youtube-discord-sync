@@ -1,13 +1,8 @@
-import { PropsWithChildren, ReactNode } from 'react';
+import { PropsWithChildren } from 'react';
 
-type HeaderProps = {
-    icon?: ReactNode;
-};
-
-export function Header({ icon, children }: PropsWithChildren<HeaderProps>) {
+export function Header({ children }: PropsWithChildren) {
     return (
-        <div className="font-bold mb-2 flex items-center gap-x-2 text-xs/3 text-muted">
-            {icon}
+        <div className="font-bold mb-2 flex items-center text-xs/3 text-muted">
             <h2>{children}</h2>
         </div>
     );

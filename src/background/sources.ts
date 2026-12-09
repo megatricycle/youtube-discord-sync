@@ -19,7 +19,7 @@ const SOURCE_HOSTS: Record<
     spwn: { hosts: ['spwn.jp', 'www.spwn.jp'], includeSubdomains: false },
 };
 
-export const SOURCE_IDS = Object.keys(SOURCE_HOSTS) as SourceId[];
+const SOURCE_IDS = Object.keys(SOURCE_HOSTS) as SourceId[];
 
 export function isSourceId(value: unknown): value is SourceId {
     return typeof value === 'string' && SOURCE_IDS.includes(value as SourceId);

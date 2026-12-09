@@ -31,17 +31,13 @@ export type SpwnMetadataResult =
     | { kind: 'not-a-vod' }
     | { kind: 'malformed'; message: string };
 
-type FirestoreValue =
-    | { stringValue: string }
-    | { timestampValue: string }
-    | { integerValue: string }
-    | { doubleValue: number }
-    | { booleanValue: boolean }
-    | { referenceValue: string }
-    | { arrayValue: { values?: FirestoreValue[] } }
-    | { mapValue: { fields?: Record<string, FirestoreValue> } };
-
-type FirestoreFields = Record<string, FirestoreValue>;
+/**
+ * A document's fields as the REST API returns them. The values stay `unknown`:
+ * only the accessors below read them, and each one validates the shape it
+ * needs. A document carrying field types SPWN does not use must not make the
+ * whole document invalid.
+ */
+type FirestoreFields = Record<string, unknown>;
 
 /** The two SPWN player URLs that resolve to a `{eventId, vid}` pair. */
 export function parseLocation(): SpwnLocation | null {
@@ -79,7 +75,9 @@ function stringField(
 ): string | null {
     const field = fields?.[key];
 
-    return field && 'stringValue' in field ? field.stringValue : null;
+    return isRecord(field) && typeof field.stringValue === 'string'
+        ? field.stringValue
+        : null;
 }
 
 function timestampField(
@@ -88,7 +86,7 @@ function timestampField(
 ): Date | null {
     const field = fields?.[key];
 
-    if (!field || !('timestampValue' in field)) {
+    if (!isRecord(field) || typeof field.timestampValue !== 'string') {
         return null;
     }
 
@@ -103,15 +101,15 @@ function numberField(
 ): number | null {
     const field = fields?.[key];
 
-    if (!field) {
+    if (!isRecord(field)) {
         return null;
     }
 
-    if ('integerValue' in field) {
+    if (typeof field.integerValue === 'string') {
         return Number(field.integerValue);
     }
 
-    if ('doubleValue' in field) {
+    if (typeof field.doubleValue === 'number') {
         return field.doubleValue;
     }
 
@@ -125,7 +123,7 @@ function referenceIdField(
 ): string | null {
     const field = fields?.[key];
 
-    if (!field || !('referenceValue' in field)) {
+    if (!isRecord(field) || typeof field.referenceValue !== 'string') {
         return null;
     }
 
@@ -162,7 +160,7 @@ async function fetchFields(
         throw new SpwnMetadataError('SPWN stream metadata is malformed.');
     }
 
-    return body.fields as FirestoreFields;
+    return body.fields;
 }
 
 /**
@@ -247,7 +245,6 @@ function parseSpwnMetadata(
             id: `${eventId}:${vid}`,
             title,
             thumbnail,
-            isLivestream: false,
             startDateTime,
             endDateTime: new Date(startDateTime.getTime() + duration * 1000),
         },

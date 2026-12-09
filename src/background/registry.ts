@@ -423,10 +423,9 @@ export async function startSourceSync(
         const key = String(sourceTabId);
         const targetTabIds = state.syncSessions[key] ?? [];
 
-        if (!targetTabIds.includes(discordTabId)) {
-            targetTabIds.push(discordTabId);
-        }
-
+        // The tab was just removed from every session, so it cannot already be
+        // in this one.
+        targetTabIds.push(discordTabId);
         state.syncSessions[key] = targetTabIds;
 
         return true;

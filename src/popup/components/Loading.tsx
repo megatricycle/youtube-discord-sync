@@ -6,18 +6,14 @@ import { useEffect, useState } from 'react';
  */
 const APPEAR_DELAY_MS = 25;
 
-type LoadingProps = {
-    delay?: number; // ms
-};
-
-export function Loading({ delay = APPEAR_DELAY_MS }: LoadingProps) {
-    const [isVisible, setIsVisible] = useState(delay <= 0);
+export function Loading() {
+    const [isVisible, setIsVisible] = useState(false);
 
     useEffect(() => {
-        const timer = setTimeout(() => setIsVisible(true), delay);
+        const timer = setTimeout(() => setIsVisible(true), APPEAR_DELAY_MS);
 
         return () => clearTimeout(timer);
-    }, [delay]);
+    }, []);
 
     if (!isVisible) {
         return null;
@@ -29,12 +25,12 @@ export function Loading({ delay = APPEAR_DELAY_MS }: LoadingProps) {
             role="status"
         >
             <span className="sr-only">Loading</span>
-            {[0, 150, 300].map((delay) => (
+            {[0, 150, 300].map((staggerMs) => (
                 <span
-                    key={delay}
+                    key={staggerMs}
                     aria-hidden
                     className="size-2 rounded-full bg-foreground motion-safe:animate-dot"
-                    style={{ animationDelay: `${delay}ms` }}
+                    style={{ animationDelay: `${staggerMs}ms` }}
                 />
             ))}
         </div>
