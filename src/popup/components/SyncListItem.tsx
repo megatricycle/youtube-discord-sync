@@ -30,6 +30,9 @@ export function SyncListItem({
     const isDisabled = disabled || syncingElsewhere;
 
     return (
+        // `aria-disabled` rather than `disabled`, so the row stays focusable and
+        // its status text is still announced; the click handler is what actually
+        // blocks the interaction.
         <button
             className="cursor-pointer w-full text-left px-4 py-2 flex justify-between items-center aria-disabled:cursor-default aria-disabled:opacity-50 hover:bg-highlight/20 focus-visible:bg-highlight/20 aria-disabled:hover:bg-transparent aria-disabled:focus-visible:bg-transparent text-nowrap overflow-hidden gap-2"
             aria-label={label ? undefined : ariaLabel}

@@ -700,6 +700,26 @@ export async function expectLatestChatVisibility(
         .toBe(expectedVisible);
 }
 
+/** The Discord scroller's offset, which is what following playback changes. */
+export async function readScrollerScrollTop(page: Page): Promise<number> {
+    return page
+        .locator('main div[class*="scroller"]')
+        .evaluate((scroller) => Math.round(scroller.scrollTop));
+}
+
+/**
+ * Asserts the channel is still scrolled where it was, i.e. a sync that was
+ * stopped or paused did not move it.
+ */
+export async function expectScrollerScrollTop(
+    page: Page,
+    expected: number,
+): Promise<void> {
+    await expect
+        .poll(() => readScrollerScrollTop(page), { timeout: 5_000 })
+        .toBe(expected);
+}
+
 /**
  * Builds a temporary copy of the built extension for a test run. The only
  * changes to the production output are:

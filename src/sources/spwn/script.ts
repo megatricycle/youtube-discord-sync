@@ -22,7 +22,12 @@ import {
  * still tune it.
  */
 const DEFAULT_OFFSET = -3;
+/** A live stream can turn into an archive while the tab stays open. */
 const ARCHIVE_RECHECK_MS = 30_000;
+/**
+ * The stream document appears a moment after the page renders, so a failed read
+ * is retried with back-off before it is reported as an error.
+ */
 const TRANSIENT_RETRY_DELAYS_MS = [1000, 2000, 4000];
 
 function sleep(ms: number): Promise<void> {
@@ -45,6 +50,7 @@ function run(): void {
 
     /** The `${eventId}:${vid}` whose metadata read has been started. */
     let loadedKey: string | null = null;
+    /** Bumped per read, so a stale response cannot overwrite a newer one. */
     let requestGeneration = 0;
     let abortController: AbortController | null = null;
 

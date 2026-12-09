@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 
+/**
+ * Short enough to feel immediate, long enough that a fast refetch does not flash
+ * a spinner.
+ */
 const APPEAR_DELAY_MS = 25;
 
 type LoadingProps = {

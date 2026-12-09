@@ -40,10 +40,11 @@ function deriveIdentity(
     }
 
     const [, guildId] = match;
+    // Titles read "Discord | <channel> | <server>", so the channel is the
+    // second segment and the server the third.
     const segments = title.split(' | ');
     const channelName = segments[1] ?? null;
 
-    // Direct messages have no server segment.
     if (guildId === '@me') {
         return { channelName, serverName: null };
     }
@@ -54,6 +55,13 @@ function deriveIdentity(
 
     return { channelName, serverName: segments[2] ?? null };
 }
+
+/**
+ * How far above the scroller's bottom edge the synced message is parked. Landing
+ * it flush against the edge leaves its last pixels on the boundary, where
+ * subpixel rounding can clip them.
+ */
+const MESSAGE_BOTTOM_MARGIN_PX = 18;
 
 /*
     Important - when scrolling, dispatch a WheelEvent as well. Not doing so usually gets Discord's virtualized list to
@@ -83,6 +91,9 @@ function scrollToTimestamp(timestamp: string): void {
     const closestTimeElement = chatElements[chatElements.length - 1];
 
     if (!closestTimeElement) {
+        // Nothing old enough has rendered yet: jump up a full viewport so
+        // Discord's virtualized list loads the messages before this point. The
+        // next timestamp update scrolls again with those in hand.
         scroller.dispatchEvent(
             new WheelEvent('wheel', {
                 bubbles: true,
@@ -107,24 +118,30 @@ function scrollToTimestamp(timestamp: string): void {
         return;
     }
 
-    const distance =
-        48 +
-        scroller.clientHeight -
-        currentChatElement.getBoundingClientRect().top -
-        currentChatElement.clientHeight;
-    const y = -distance + 30;
+    // Brings the message's bottom edge to the scroller's bottom edge. Both are
+    // measured in viewport coordinates, so the channel header above the scroller
+    // needs no hardcoded height. The list is virtualized, so this only has to
+    // land the message on screen; the wheel event is what makes Discord render
+    // the messages around it.
+    const scrollerBottom =
+        scroller.getBoundingClientRect().top + scroller.clientHeight;
+    const scrollDelta =
+        currentChatElement.getBoundingClientRect().top +
+        currentChatElement.clientHeight -
+        scrollerBottom +
+        MESSAGE_BOTTOM_MARGIN_PX;
 
     scroller.dispatchEvent(
         new WheelEvent('wheel', {
             bubbles: true,
             cancelable: true,
             composed: true,
-            deltaY: y,
+            deltaY: scrollDelta,
             deltaMode: WheelEvent.DOM_DELTA_PIXEL,
         }),
     );
 
-    scroller.scrollBy({ behavior: 'instant', top: y });
+    scroller.scrollBy({ behavior: 'instant', top: scrollDelta });
 }
 
 function run(): void {

@@ -87,9 +87,18 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
                         className="w-15 py-1 px-2 mr-2 bg-input border"
                         type="number"
                         value={options.offset}
-                        onChange={(e) =>
-                            handleOffsetChange(parseInt(e.target.value))
-                        }
+                        onChange={(event) => {
+                            const nextOffset = Number.parseInt(
+                                event.target.value,
+                                10,
+                            );
+
+                            // An empty field parses to NaN, which the registry
+                            // refuses; skip the round trip and keep the old value.
+                            if (Number.isFinite(nextOffset)) {
+                                handleOffsetChange(nextOffset);
+                            }
+                        }}
                     />
                     <span> seconds</span>
                 </div>

@@ -192,6 +192,7 @@ async function forwardTimestamp(
     );
 }
 
+/** The manual clock has to look continuous, so it advances several times a second. */
 const MANUAL_SYNC_TICK_MS = 250;
 
 async function tickManualSyncs(): Promise<void> {

@@ -562,12 +562,13 @@ export async function updateManualSync(
             update.isPaused !== entry.isPaused
         ) {
             if (update.isPaused) {
-                // Freeze the virtual clock where it currently is.
+                // The clock is derived from `anchorRealTime`, so pausing has to
+                // materialise its current value first; afterwards the anchor no
+                // longer means anything.
                 entry.currentDateTime = currentManualTimestamp(entry, now);
                 entry.anchorRealTime = now;
                 entry.isPaused = true;
             } else {
-                // Resume from the frozen position.
                 entry.anchorRealTime = now;
                 entry.isPaused = false;
             }

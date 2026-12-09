@@ -11,12 +11,14 @@ import {
     defaultSpwnDocuments,
     dispatchTimeUpdate,
     expectLatestChatVisibility,
+    expectScrollerScrollTop,
     getActionBadge,
     getManualSyncTimestamp,
     getSourceTimestamp,
     getYoutubeTimestamp,
     launchExtension,
     openPopup,
+    readScrollerScrollTop,
     setVideoDuration,
     spwnStreamingFixture,
     waitForContentScript,
@@ -70,25 +72,21 @@ test('syncs a finished livestream to a Discord channel and shows sync informatio
     );
     await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
 
-    // youtube tab information should be displayed
     await youtubePage.bringToFront();
     const popup = await openPopup(serviceWorker);
     await popup
         .getByText('Fixture finished livestream')
         .waitFor({ state: 'visible' });
 
-    // sync a discord tab
     const syncButton = popup.getByRole('button', {
         name: new RegExp(CHANNELS[0], 'i'),
     });
     await syncButton.click();
 
-    // there should be a indicator that syncing has started
     await expect
         .poll(() => syncButton.textContent(), { timeout: 5_000 })
         .toContain('Syncing');
 
-    // timestamp should update in the UI if an timeupdate event is dispatched
     await dispatchTimeUpdate(youtubePage);
     const eventTimestamp = await getYoutubeTimestamp(
         serviceWorker,
@@ -97,7 +95,6 @@ test('syncs a finished livestream to a Discord channel and shows sync informatio
 
     expect(eventTimestamp).toBe('2023-12-31T23:59:58.000Z');
 
-    // discord should display youtube tab information
     await discordPage.bringToFront();
     const discordPopup = await openPopup(serviceWorker);
     await discordPopup
@@ -110,7 +107,6 @@ test('syncs a finished livestream to a Discord channel and shows sync informatio
     await copySearch.waitFor();
     expect(await copySearch.isDisabled()).toBe(false);
 
-    // discord should have auto scrolled to the latest chat per timestamp
     await expectLatestChatVisibility(discordPage, eventTimestamp, true);
 });
 
@@ -176,7 +172,6 @@ test('syncs a SPWN archive to a Discord channel', async () => {
     );
     await waitForContentScript(serviceWorker, spwnPage, 'fetch_spwn_info');
 
-    // the SPWN tab information should be displayed
     await spwnPage.bringToFront();
     const popup = await openPopup(serviceWorker);
     await popup.getByText('Fixture SPWN event').waitFor({ state: 'visible' });
@@ -186,24 +181,20 @@ test('syncs a SPWN archive to a Discord channel', async () => {
         .poll(() => popup.locator('[data-sync-card]').style())
         .toContain('https://example.test/spwn-thumbnail.jpg');
 
-    // sync a discord tab
     const syncButton = popup.getByRole('button', {
         name: new RegExp(CHANNELS[0], 'i'),
     });
     await syncButton.click();
 
-    // there should be a indicator that syncing has started
     await expect
         .poll(() => syncButton.textContent(), { timeout: 5_000 })
         .toContain('Syncing');
 
-    // timestamp should update in the UI if an timeupdate event is dispatched
     await dispatchTimeUpdate(spwnPage, '.vjs-tech');
     const eventTimestamp = await getSourceTimestamp(serviceWorker, spwnPage);
 
     expect(eventTimestamp).toBe('2024-01-01T00:00:01.000Z');
 
-    // discord should have auto scrolled to the latest chat per timestamp
     await expectLatestChatVisibility(discordPage, eventTimestamp, true);
 });
 
@@ -307,7 +298,6 @@ test('syncs two of three Discord channels and scrolls only those channels', asyn
     );
     await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
 
-    // sync the general and announcements discord channels
     await youtubePage.bringToFront();
     const popup = await openPopup(serviceWorker);
     await popup.getByText('Fixture finished livestream').waitFor();
@@ -318,7 +308,8 @@ test('syncs two of three Discord channels and scrolls only those channels', asyn
         .getByRole('button', { name: new RegExp(CHANNELS[1], 'i') })
         .click();
 
-    // both selected channels should show that syncing has started
+    // both channels must be marked, so the check below is about which channel
+    // the scroll landed in rather than whether syncing started at all
     await expect
         .poll(() =>
             popup
@@ -334,7 +325,6 @@ test('syncs two of three Discord channels and scrolls only those channels', asyn
         )
         .toContain('Syncing');
 
-    // update the discord chat using the latest playback timestamp
     await dispatchTimeUpdate(youtubePage);
     const eventTimestamp = await getYoutubeTimestamp(
         serviceWorker,
@@ -463,7 +453,6 @@ test('unsyncs a Discord channel and returns its popup to the sync selector', asy
     );
     await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
 
-    // start syncing with the general discord channel
     await youtubePage.bringToFront();
     const popup = await openPopup(serviceWorker);
     const syncButton = popup.getByRole('button', {
@@ -471,12 +460,14 @@ test('unsyncs a Discord channel and returns its popup to the sync selector', asy
     });
     await syncButton.click();
 
-    // advance playback and capture its timestamp
     await dispatchTimeUpdate(youtubePage);
-    let eventTimestamp = await getYoutubeTimestamp(serviceWorker, youtubePage);
+    const eventTimestamp = await getYoutubeTimestamp(
+        serviceWorker,
+        youtubePage,
+    );
 
-    // the matching chat should be visible in the channel
     await expectLatestChatVisibility(discordPage, eventTimestamp, true);
+    const scrolledTo = await readScrollerScrollTop(discordPage);
 
     // unsync the general channel
     await syncButton.click();
@@ -484,12 +475,10 @@ test('unsyncs a Discord channel and returns its popup to the sync selector', asy
     // the channel should no longer show an active sync
     await expect.poll(() => syncButton.textContent()).not.toContain('Syncing');
 
-    // advance playback after unsyncing
     await dispatchTimeUpdate(youtubePage);
-    eventTimestamp = await getYoutubeTimestamp(serviceWorker, youtubePage);
 
-    // the unsynced channel should no longer follow playback
-    await expectLatestChatVisibility(discordPage, eventTimestamp, false);
+    // the unsynced channel must not follow playback
+    await expectScrollerScrollTop(discordPage, scrolledTo);
 
     // open the discord popup after unsyncing
     await discordPage.bringToFront();
@@ -534,6 +523,7 @@ test('stops an ongoing sync from the Discord popup', async () => {
         youtubePage,
     );
     await expectLatestChatVisibility(discordPage, firstTimestamp, true);
+    const scrolledTo = await readScrollerScrollTop(discordPage);
 
     // the Discord popup offers to stop the sync
     await discordPage.bringToFront();
@@ -560,13 +550,9 @@ test('stops an ongoing sync from the Discord popup', async () => {
         )
         .toBe(0);
 
-    // playback advances no longer move the channel
+    // playback advancing must no longer move the channel
     await dispatchTimeUpdate(youtubePage);
-    const secondTimestamp = await getYoutubeTimestamp(
-        serviceWorker,
-        youtubePage,
-    );
-    await expectLatestChatVisibility(discordPage, secondTimestamp, false);
+    await expectScrollerScrollTop(discordPage, scrolledTo);
 });
 
 test('unsyncs only one of two Discord channels', async () => {
@@ -613,6 +599,7 @@ test('unsyncs only one of two Discord channels', async () => {
         firstEventTimestamp,
         true,
     );
+    const unsyncedScrolledTo = await readScrollerScrollTop(discordPages[0]);
 
     // unsync the general channel while leaving announcements active
     await generalButton.click();
@@ -632,12 +619,8 @@ test('unsyncs only one of two Discord channels', async () => {
         youtubePage,
     );
 
-    // announcements should follow playback while general stays unchanged
-    await expectLatestChatVisibility(
-        discordPages[0],
-        secondEventTimestamp,
-        false,
-    );
+    // announcements follow playback while the unsynced channel stays put
+    await expectScrollerScrollTop(discordPages[0], unsyncedScrolledTo);
     await expectLatestChatVisibility(
         discordPages[1],
         secondEventTimestamp,
@@ -674,6 +657,7 @@ test('pausing stops further Discord scrolling', async () => {
 
     // confirm the matching chat is visible
     await expectLatestChatVisibility(discordPage, eventTimestamp, true);
+    const scrolledTo = await readScrollerScrollTop(discordPage);
 
     // the syncing indicator spins while playback is following
     const syncIcon = popup.locator('[data-syncing="current"] svg');
@@ -691,10 +675,9 @@ test('pausing stops further Discord scrolling', async () => {
         .not.toContain('animate-spin-slow');
 
     await dispatchTimeUpdate(youtubePage);
-    eventTimestamp = await getYoutubeTimestamp(serviceWorker, youtubePage);
 
-    // confirm the chat does not advance while paused
-    await expectLatestChatVisibility(discordPage, eventTimestamp, false);
+    // the chat must not advance while paused
+    await expectScrollerScrollTop(discordPage, scrolledTo);
 
     // resume playback and send another update
     await popup.locator('button[aria-label="Resume syncing"]').click();

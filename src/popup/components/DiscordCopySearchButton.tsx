@@ -29,6 +29,9 @@ function discordSearchQuery(
         return null;
     }
 
+    // Discord's search has no time-of-day range: `after:` and `before:` only
+    // take dates and return nothing for a timestamp, so the query narrows to the
+    // day and the message itself is found by scrolling.
     const day = `during:${formatLocalDate(date)}`;
 
     return channelName ? `${day} in:${channelName}` : day;
