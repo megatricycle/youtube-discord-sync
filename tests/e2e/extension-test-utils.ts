@@ -494,7 +494,7 @@ async function sendExtensionRequest<T>(
         } catch {
             return null;
         }
-    }, request) as Promise<T | null>;
+    }, request);
 }
 
 async function getExtensionBridgePage(serviceWorker: Worker): Promise<Page> {
