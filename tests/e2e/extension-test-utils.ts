@@ -533,14 +533,26 @@ export async function getManualSyncTimestamp(
 
 /**
  * Reads the timestamp the background cached for a source tab, which is the
+ * same value the app displays, or `null` while the tab has not reported yet.
+ */
+export async function readYoutubeTimestamp(
+    serviceWorker: Worker,
+    youtubePage: Page,
+): Promise<string | null> {
+    const tabId = await getTabId(serviceWorker, youtubePage.url());
+
+    return readPlaybackTimestamp(serviceWorker, tabId);
+}
+
+/**
+ * Reads the timestamp the background cached for a source tab, which is the
  * same value the app displays.
  */
 export async function getYoutubeTimestamp(
     serviceWorker: Worker,
     youtubePage: Page,
 ): Promise<string> {
-    const tabId = await getTabId(serviceWorker, youtubePage.url());
-    const timestamp = await readPlaybackTimestamp(serviceWorker, tabId);
+    const timestamp = await readYoutubeTimestamp(serviceWorker, youtubePage);
 
     if (!timestamp) {
         throw new Error('Source fixture did not produce a timestamp');

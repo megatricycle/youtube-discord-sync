@@ -124,7 +124,9 @@ export type DiscordTabReport = {
  * The live registry entry for a source tab.
  *
  * `isPaused` is owned by the background because it decides whether to fan a
- * timestamp out to Discord; the content script owns `offset` and reports it.
+ * timestamp out to Discord. `offset` is reported by the content script, but the
+ * value the user tuned is kept in `RegistryState.sourceOffsets` and wins over
+ * the report, so a reload cannot discard it.
  *
  * `url` is the tab's URL as Chrome reports it, not as the content script does.
  * It is kept only so navigation handling can tell a same-document URL change
@@ -173,6 +175,14 @@ export type RegistryState = {
     tabs: Record<string, TabEntry>;
     syncSessions: SourceSyncSessions;
     manualSyncs: Record<string, ManualSyncEntry>;
+    /**
+     * Source tab id -> the offset the user tuned for it.
+     *
+     * Kept apart from the tab entry because it has to outlive it: a reloaded
+     * content script re-registers with its source's default and would otherwise
+     * discard the tuning. It is dropped only when the tab closes.
+     */
+    sourceOffsets: Record<string, number>;
 };
 
 /* -------------------------------------------------------------------------- */

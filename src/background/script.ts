@@ -23,6 +23,7 @@ import {
     startActionBadges,
 } from './badges';
 import {
+    forgetSourceTabOffset,
     getActiveManualSyncTargets,
     getActiveSourceSyncTargetTabIds,
     getDiscordTabInformation,
@@ -225,14 +226,17 @@ async function handleContentMessage(
     }
 
     switch (request.type) {
-        case 'update_source_tab':
-            await recordSourceTab(
+        case 'update_source_tab': {
+            const offset = await recordSourceTab(
                 tabId,
                 request.report,
                 request.timestamp,
                 sender.tab?.url,
             );
+
+            await pushTunedOffset(tabId, offset, request.report.offset);
             return;
+        }
         case 'update_discord_tab':
             await recordDiscordTab(tabId, request.report);
             return;
@@ -243,6 +247,36 @@ async function handleContentMessage(
             await recordTimestamp(tabId, request.timestamp);
             await forwardTimestamp(tabId, request.timestamp);
             return;
+    }
+}
+
+/**
+ * Tells a content script the offset the user tuned for its tab.
+ *
+ * A content script that has just loaded - on a reload, or after navigating
+ * within the source - starts from its source's default and reports that. The
+ * registry keeps the tuned value, so it has to be pushed back; without this the
+ * preference would be visible in the popup but not actually applied.
+ */
+async function pushTunedOffset(
+    tabId: number,
+    tunedOffset: number,
+    reportedOffset: number,
+): Promise<void> {
+    if (tunedOffset === reportedOffset) {
+        return;
+    }
+
+    try {
+        const response = await chrome.tabs.sendMessage<
+            SourceContentMessage,
+            SourceOptionsResponse
+        >(tabId, { type: 'options_updated', offset: tunedOffset });
+
+        await recordTimestamp(tabId, response?.timestamp ?? null);
+    } catch {
+        // The script may still be booting; its next report carries the adopted
+        // offset's timestamp anyway.
     }
 }
 
@@ -355,6 +389,7 @@ function run() {
     chrome.tabs.onRemoved.addListener((tabId) => {
         forgetActionBadge(tabId);
         void unregisterTab(tabId);
+        void forgetSourceTabOffset(tabId);
     });
 
     chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {

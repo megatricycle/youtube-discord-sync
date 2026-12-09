@@ -66,6 +66,14 @@ export function isRegistryState(value: unknown): value is RegistryState {
         return false;
     }
 
+    // Absent from a snapshot that predates offset persistence; the loader fills
+    // it in.
+    const sourceOffsets = value.sourceOffsets ?? {};
+
+    if (!isRecord(sourceOffsets)) {
+        return false;
+    }
+
     return (
         Object.values(value.tabs).every(isTabEntry) &&
         Object.values(value.syncSessions).every(
@@ -73,6 +81,7 @@ export function isRegistryState(value: unknown): value is RegistryState {
                 Array.isArray(tabIds) &&
                 tabIds.every((tabId) => isFiniteNumber(tabId)),
         ) &&
-        Object.values(manualSyncs).every(isManualSyncEntry)
+        Object.values(manualSyncs).every(isManualSyncEntry) &&
+        Object.values(sourceOffsets).every(isFiniteNumber)
     );
 }

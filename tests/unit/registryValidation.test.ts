@@ -74,4 +74,26 @@ describe('isRegistryState', () => {
     it('accepts a snapshot that predates manual syncs', () => {
         expect(isRegistryState({ tabs: {}, syncSessions: {} })).toBe(true);
     });
+
+    it('accepts a registry holding tuned offsets', () => {
+        expect(
+            isRegistryState({
+                tabs: {},
+                syncSessions: {},
+                manualSyncs: {},
+                sourceOffsets: { '1': 5 },
+            }),
+        ).toBe(true);
+    });
+
+    it('rejects a tuned offset that is not finite', () => {
+        expect(
+            isRegistryState({
+                tabs: {},
+                syncSessions: {},
+                manualSyncs: {},
+                sourceOffsets: { '1': Number.NaN },
+            }),
+        ).toBe(false);
+    });
 });

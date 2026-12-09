@@ -19,6 +19,7 @@ import {
     launchExtension,
     openPopup,
     readScrollerScrollTop,
+    readYoutubeTimestamp,
     setVideoDuration,
     spwnStreamingFixture,
     waitForContentScript,
@@ -888,6 +889,37 @@ test('changing the offset updates the displayed timestamp in both popups', async
     await expect
         .poll(() => discordPopup.locator('div.text-xs').last().innerText())
         .not.toBe(originalTimestamp);
+});
+
+test('keeps a tuned offset after the source tab reloads', async () => {
+    const serviceWorker = await launchExtension();
+    const youtubePage = await createYouTubePage(youtubeFinishedFixture);
+    await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
+
+    // tune the offset in the source popup
+    await youtubePage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup.getByText('Fixture finished livestream').waitFor();
+    const offsetInput = popup.getByRole('spinbutton');
+    await offsetInput.fill('5');
+    await expect.poll(() => offsetInput.inputValue()).toBe('5');
+
+    // reloading restarts the content script from its source's default offset
+    await youtubePage.reload();
+    await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
+
+    // The tuned offset has to reach the content script, not just the popup: a
+    // reloaded video is at 0, so the timestamp is start - 5s. The default
+    // offset would report start - 3s.
+    await expect
+        .poll(() => readYoutubeTimestamp(serviceWorker, youtubePage))
+        .toBe('2023-12-31T23:59:55.000Z');
+
+    const reloadedPopup = await openPopup(serviceWorker);
+    await reloadedPopup.getByText('Fixture finished livestream').waitFor();
+    await expect
+        .poll(() => reloadedPopup.getByRole('spinbutton').inputValue())
+        .toBe('5');
 });
 
 test('computes a premiere timestamp from its duration', async () => {

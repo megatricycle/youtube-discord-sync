@@ -38,7 +38,12 @@ export type SyncBadgeTarget = {
     paused: boolean;
 };
 
-let state: RegistryState = { tabs: {}, syncSessions: {}, manualSyncs: {} };
+let state: RegistryState = {
+    tabs: {},
+    syncSessions: {},
+    manualSyncs: {},
+    sourceOffsets: {},
+};
 
 /**
  * Playback timestamps change about four times a second, so they are kept in
@@ -94,6 +99,7 @@ async function pruneDeadTabs(): Promise<void> {
         dropSourceSyncSessions(entry.tabId);
         removeDiscordTabFromSourceSyncSessions(entry.tabId);
         delete state.manualSyncs[String(entry.tabId)];
+        delete state.sourceOffsets[tabIdKey];
         latestTimestamps.delete(entry.tabId);
         changed = true;
     }
@@ -115,8 +121,9 @@ const ready: Promise<void> = chrome.storage.session
 
         if (isRegistryState(stored)) {
             state = stored;
-            // Normalize a snapshot that predates manual syncs.
+            // Normalize a snapshot that predates manual syncs or stored offsets.
             state.manualSyncs ??= {};
+            state.sourceOffsets ??= {};
         }
     })
     .then(pruneDeadTabs)
@@ -244,26 +251,37 @@ function removeDiscordTabFromSourceSyncSessions(discordTabId: number): void {
 /* Mutations                                                                  */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Records a source tab's report and returns the offset its content script
+ * should be using.
+ *
+ * A tuned offset wins over the report: a content script that has just loaded
+ * reports its source's default, which is not what the user chose.
+ */
 export async function recordSourceTab(
     tabId: number,
     report: SourceTabReport,
     timestamp: string | null,
     tabUrl: string | undefined,
-): Promise<void> {
-    await mutate(() => {
+): Promise<number> {
+    return mutate(() => {
         const existing = sourceEntry(tabId);
         const wasActive = existing?.status === 'active';
         const previousKey = existing === null ? null : existing.itemKey;
         const nextKey = report.itemKey;
 
+        // A non-finite offset cannot survive storage - it serializes to `null`
+        // and would invalidate the entry - so it is dropped here.
+        const offset =
+            state.sourceOffsets[String(tabId)] ??
+            (isFiniteNumber(report.offset)
+                ? report.offset
+                : (existing?.offset ?? 0));
+
         state.tabs[String(tabId)] = {
             ...report,
             tabId,
-            // A non-finite offset cannot survive storage - it serializes to
-            // `null` and would invalidate the entry - so it is dropped here.
-            offset: isFiniteNumber(report.offset)
-                ? report.offset
-                : (existing?.offset ?? 0),
+            offset,
             isPaused: existing?.isPaused ?? false,
             // Prefer the URL Chrome reports over the entry's last one; fall
             // back to it when the message carries none.
@@ -290,6 +308,8 @@ export async function recordSourceTab(
         if (leftActive || changedVideo) {
             dropSourceSyncSessions(tabId);
         }
+
+        return offset;
     });
 }
 
@@ -476,9 +496,20 @@ export async function updateSourceSyncOptions(
         // invalidate the entry on the next load.
         if (isFiniteNumber(options.offset)) {
             entry.offset = options.offset;
+            state.sourceOffsets[String(sourceTabId)] = options.offset;
         }
 
         return entry.offset;
+    });
+}
+
+/**
+ * Drops a tab's tuned offset. Only for a tab that is gone: an ordinary
+ * unregister is a reload or a navigation, and there the tuning has to survive.
+ */
+export async function forgetSourceTabOffset(tabId: number): Promise<void> {
+    await mutate(() => {
+        delete state.sourceOffsets[String(tabId)];
     });
 }
 
