@@ -174,12 +174,16 @@ async function resolveTabContext(tabId: number): Promise<TabContext> {
 async function forwardTimestamp(
     sourceTabId: number,
     timestamp: string | null,
+    options?: { ignorePause?: boolean },
 ): Promise<void> {
     if (timestamp === null) {
         return;
     }
 
-    const targetTabIds = await getActiveSourceSyncTargetTabIds(sourceTabId);
+    const targetTabIds = await getActiveSourceSyncTargetTabIds(
+        sourceTabId,
+        options,
+    );
 
     await Promise.all(
         targetTabIds.map((tabId) =>
@@ -335,8 +339,26 @@ async function handlePopupRequest(request: PopupRequest): Promise<unknown> {
             return {
                 timestamp: await getPlaybackTimestamp(request.tabId),
             } satisfies PlaybackTimestampResponse;
-        case 'start_source_sync':
-            return startSourceSync(request.sourceTabId, request.discordTabId);
+        case 'start_source_sync': {
+            const started = await startSourceSync(
+                request.sourceTabId,
+                request.discordTabId,
+            );
+
+            // The source may be paused, or its timestamp may have been reported
+            // while the video sat still, so nothing would arrive on its own.
+            // Placing the chat once is what makes a freshly attached sync begin
+            // where the video actually is.
+            if (started) {
+                await forwardTimestamp(
+                    request.sourceTabId,
+                    await getPlaybackTimestamp(request.sourceTabId),
+                    { ignorePause: true },
+                );
+            }
+
+            return started;
+        }
         case 'stop_source_sync':
             await stopSourceSync(request.sourceTabId, request.discordTabId);
 

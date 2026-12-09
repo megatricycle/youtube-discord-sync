@@ -5,6 +5,7 @@ import type {
     TabStatus,
 } from '../types';
 import { latestMessageIndexAtOrBefore } from '../shared/chatTimeline';
+import { snowflakeForTimestamp } from '../shared/discordIds';
 import { isRecord } from '../shared/guards';
 
 function isDiscordContentMessage(
@@ -69,11 +70,123 @@ function deriveIdentity(
  */
 const MESSAGE_BOTTOM_MARGIN_PX = 18;
 
+/**
+ * How many jumps one page load may make, and how close two targets have to be to
+ * count as the same one.
+ *
+ * Discord's message routes accept an id for a message that does not exist, so a
+ * timestamp becomes a message-id cursor and `around` resolves the messages
+ * surrounding it in a single request. The bounds exist because a target outside
+ * the channel's range can never be reached: without them every update would
+ * jump again to the same hopeless place.
+ */
+const MAX_JUMPS_PER_PAGE = 3;
+const JUMP_BUCKET_MS = 5 * 60_000;
+
+/**
+ * How far the clock has to move between two updates before the movement counts
+ * as a seek rather than playback.
+ *
+ * Playback advances a second at a time, so a bigger step means the video was
+ * scrubbed (or the offset retuned) and the chat should be taken straight to the
+ * new point instead of walking to it.
+ */
+const SEEK_THRESHOLD_MS = 60_000;
+
+let jumpCount = 0;
+let lastJumpBucket: number | null = null;
+let lastTarget: number | null = null;
+
+/**
+ * Records `target` and reports whether it is a seek.
+ *
+ * An unparseable target is ignored rather than recorded, so one bad report
+ * cannot make the next good one look like a seek.
+ */
+function isSeek(target: number): boolean {
+    if (!Number.isFinite(target)) {
+        return false;
+    }
+
+    const previous = lastTarget;
+
+    lastTarget = target;
+
+    return previous !== null && Math.abs(target - previous) > SEEK_THRESHOLD_MS;
+}
+
+/**
+ * Navigates the client to `timestamp` and reports whether it did.
+ *
+ * A `seeked` call renews the per-page budget: it is a deliberate change of
+ * target, unlike the unreachable case the budget exists for. The bucket check
+ * still stops the same target being tried twice.
+ *
+ * The URL is rebuilt from `/channels/{guild}/{channel}` rather than from the
+ * whole pathname: after one jump the path already ends in a message segment.
+ *
+ * `replaceState` plus a `popstate` is what the client's own router responds to,
+ * so it jumps in place - no reload, and therefore no `pagehide`.
+ */
+function jumpToTimestamp(timestamp: string, seeked: boolean): boolean {
+    const target = new Date(timestamp).getTime();
+
+    if (!Number.isFinite(target)) {
+        return false;
+    }
+
+    if (seeked) {
+        jumpCount = 0;
+    } else if (jumpCount >= MAX_JUMPS_PER_PAGE) {
+        return false;
+    }
+
+    const bucket = Math.floor(target / JUMP_BUCKET_MS);
+
+    // Repeating a bucket would spin: the window is already at that point and
+    // nothing older is arriving.
+    if (bucket === lastJumpBucket) {
+        return false;
+    }
+
+    const channelPath = location.pathname.match(/^\/channels\/[^/]+\/\d+/)?.[0];
+
+    if (!channelPath) {
+        return false;
+    }
+
+    const snowflake = snowflakeForTimestamp(timestamp);
+
+    if (snowflake === null) {
+        return false;
+    }
+
+    const url = `${channelPath}/${snowflake}`;
+
+    if (location.pathname === url) {
+        return false;
+    }
+
+    lastJumpBucket = bucket;
+    jumpCount += 1;
+
+    history.replaceState(history.state, '', url);
+    window.dispatchEvent(
+        new PopStateEvent('popstate', { state: history.state }),
+    );
+
+    return true;
+}
+
 /*
     Important - when scrolling, dispatch a WheelEvent as well. Not doing so usually gets Discord's virtualized list to
     not load succeeding messages
 */
 function scrollToTimestamp(timestamp: string): void {
+    // Recorded before anything can fail, so a stretch with no scroller on screen
+    // cannot later look like the video jumped.
+    const seeked = isSeek(new Date(timestamp).getTime());
+
     const scroller = document.querySelector<HTMLElement>(
         "main div[class*='scroller']",
     );
@@ -94,10 +207,23 @@ function scrollToTimestamp(timestamp: string): void {
     const closestTimeElement =
         latestIndex === null ? undefined : timeElements[latestIndex];
 
+    // A seek moves the target clear of the loaded window in either direction,
+    // so landing on it beats paging through everything in between.
+    if (seeked && jumpToTimestamp(timestamp, true)) {
+        return;
+    }
+
     if (!closestTimeElement) {
-        // Nothing old enough has rendered yet: jump up a full viewport so
-        // Discord's virtualized list loads the messages before this point. The
-        // next timestamp update scrolls again with those in hand.
+        // Nothing old enough has rendered yet. One jump is worth any number of
+        // viewport steps, so try landing on the target before walking to it.
+        // After a successful jump the target is inside the loaded window, so
+        // the next update takes the positioning path instead of jumping again.
+        if (jumpToTimestamp(timestamp, false)) {
+            return;
+        }
+
+        // Otherwise nudge the list a full viewport so Discord renders the
+        // messages before this point; the next update scrolls again.
         scroller.dispatchEvent(
             new WheelEvent('wheel', {
                 bubbles: true,

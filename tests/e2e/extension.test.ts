@@ -102,12 +102,6 @@ test('syncs a finished livestream to a Discord channel and shows sync informatio
         .getByText('Fixture finished livestream')
         .waitFor({ state: 'visible' });
 
-    // The copy button lives in the Discord popup and only becomes enabled once
-    // a timestamp is available, which is what lets it build its query.
-    const copySearch = discordPopup.getByRole('button', { name: /^Copy / });
-    await copySearch.waitFor();
-    expect(await copySearch.isDisabled()).toBe(false);
-
     await expectLatestChatVisibility(discordPage, eventTimestamp, true);
 });
 

@@ -138,14 +138,7 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
                         channelName={channelName}
                         className="shrink-0"
                     />
-                    <SyncControls
-                        onStop={handleStop}
-                        channelName={channelName}
-                        searchTime={{
-                            kind: 'manual',
-                            timestamp: manualSyncState.currentDateTime,
-                        }}
-                    />
+                    <SyncControls onStop={handleStop} />
                 </div>
             </div>
         </div>

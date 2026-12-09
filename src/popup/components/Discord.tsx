@@ -108,14 +108,7 @@ export function Discord() {
                 <DiscordChannelHeader
                     channelName={tabInformation.channelName}
                 />
-                <SyncControls
-                    onStop={handleStopSourceSync}
-                    channelName={tabInformation.channelName}
-                    searchTime={{
-                        kind: 'source',
-                        sourceTabId: sourceInformation.id,
-                    }}
-                />
+                <SyncControls onStop={handleStopSourceSync} />
             </div>
         </div>
     );

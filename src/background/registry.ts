@@ -12,6 +12,7 @@
  * script reports itself here, and everything else - the background's routing
  * and the popup - reads from this state.
  */
+import { isSameDiscordChannel } from '../shared/discordIds';
 import { isFiniteNumber } from '../shared/guards';
 import type {
     DiscordTab,
@@ -197,18 +198,6 @@ function isOwnedByAnother(
     return owner.kind !== requestedOwner?.kind;
 }
 
-/** `/channels/{guild}/{channel}` - a thread id is not part of the identity. */
-function channelKey(url: string): string {
-    try {
-        const { pathname } = new URL(url);
-        const match = pathname.match(/^\/channels\/([^/]+)\/([^/]+)/);
-
-        return match ? `${match[1]}/${match[2]}` : pathname;
-    } catch {
-        return url;
-    }
-}
-
 function findSourceTabIdForDiscordTab(discordTabId: number): number | null {
     for (const [sourceTabIdKey, discordTabIds] of Object.entries(
         state.syncSessions,
@@ -329,9 +318,11 @@ export async function recordDiscordTab(
             tabId,
         };
 
+        // An unreadable URL counts as a change: tearing the pairing down is
+        // safer than assuming it survived.
         const changedChannel =
             existing !== null &&
-            channelKey(existing.url) !== channelKey(report.url);
+            !isSameDiscordChannel(existing.url, report.url);
 
         if (changedChannel || report.status !== 'active') {
             removeDiscordTabFromSourceSyncSessions(tabId);
@@ -386,11 +377,13 @@ function isSameDocument(a: string, b: string): boolean {
  * Handles Chromium's `loading` update for a tab.
  *
  * A `pushState` shows up as a navigation too, yet the document - and its
- * content script - survive it. The entry is therefore kept when the item is
- * known and only the URL's query changed; the next report decides identity
- * through `itemKey`. Dropping the entry here is what tore a sync down on a SPWN
+ * content script - survive it. The entry is therefore kept while the tab is
+ * still showing the same thing, and the next report decides any remaining
+ * identity. Dropping the entry here is what tore a sync down on a SPWN
  * camera-angle switch, where only the `vid` query changes and the broadcast
- * stays the same.
+ * stays the same. It is also what would tear a sync down when the tab jumps to
+ * a timestamp: that jump is a `history.replaceState`, which Chromium reports as
+ * `loading` just like a `pushState`.
  */
 export async function unregisterTabForNavigation(
     tabId: number,
@@ -400,23 +393,26 @@ export async function unregisterTabForNavigation(
 
     const entry = state.tabs[String(tabId)];
 
-    // Keep the entry - and therefore any sync session - only when all of these
-    // hold, otherwise fall through to a normal unregister:
+    // Keep the entry - and therefore any sync session - only when both sides of
+    // the comparison are known and unchanged, otherwise fall through to a
+    // normal unregister:
     // - Chrome reported the new URL, so there is something to compare;
     // - the tab is registered, i.e. there is an entry to protect;
-    // - it is a source tab: a Discord tab's identity is its channel, and its
-    //   own report is what tears a session down;
-    // - the item is known, because an unknown one cannot be compared and a
-    //   report that names no item is not evidence of a move;
-    // - only the query changed, which is what a `pushState` looks like.
-    if (
-        nextUrl !== undefined &&
-        entry !== undefined &&
-        entry.type !== 'discord' &&
-        entry.itemKey !== null &&
-        isSameDocument(entry.url, nextUrl)
-    ) {
-        return;
+    // - a Discord tab stayed in its channel: its identity is the channel, so a
+    //   thread or message segment is not a move;
+    // - a source tab is known (`itemKey`) and only its query changed, which is
+    //   what a `pushState` looks like.
+    if (nextUrl !== undefined && entry !== undefined) {
+        if (entry.type === 'discord') {
+            if (isSameDiscordChannel(entry.url, nextUrl)) {
+                return;
+            }
+        } else if (
+            entry.itemKey !== null &&
+            isSameDocument(entry.url, nextUrl)
+        ) {
+            return;
+        }
     }
 
     await unregisterTab(tabId);
@@ -759,12 +755,19 @@ export async function getSyncBadgeTargets(): Promise<SyncBadgeTarget[]> {
 /** Discord tabs that should follow this source tab right now. */
 export async function getActiveSourceSyncTargetTabIds(
     sourceTabId: number,
+    options?: { ignorePause?: boolean },
 ): Promise<number[]> {
     await ready;
 
     const entry = sourceEntry(sourceTabId);
 
-    if (entry?.status !== 'active' || entry.isPaused) {
+    if (entry?.status !== 'active') {
+        return [];
+    }
+
+    // Pausing stops the fan-out, but it must not stop the one-off placement
+    // that positions the chat when a sync is first attached.
+    if (entry.isPaused && options?.ignorePause !== true) {
         return [];
     }
 
