@@ -47,8 +47,9 @@ export function parseLocation(): SpwnLocation | null {
 
     if (eventStreaming) {
         const vid = new URLSearchParams(location.search).get('vid');
+        const eventId = eventStreaming[1];
 
-        return vid ? { eventId: eventStreaming[1], vid } : null;
+        return vid && eventId ? { eventId, vid } : null;
     }
 
     const popout = location.pathname.match(/^\/streams\/p\/([^/]+)\/?$/);
@@ -58,7 +59,7 @@ export function parseLocation(): SpwnLocation | null {
         const eventId = params.get('event');
         const vid = params.get('vid') || popout[1];
 
-        return eventId ? { eventId, vid } : null;
+        return eventId && vid ? { eventId, vid } : null;
     }
 
     return null;

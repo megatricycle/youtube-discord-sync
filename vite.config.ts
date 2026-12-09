@@ -58,14 +58,16 @@ export default defineConfig(() => {
                 'typescript/no-unnecessary-type-assertion': 'error',
                 'eslint/no-unused-vars': ['error', { args: 'after-used' }],
                 'eslint/max-depth': ['error', 4],
-                // Two candidate rules were measured and left out:
-                // - `typescript/no-unnecessary-condition` needs
-                //   `noUncheckedIndexedAccess`. Without it every
-                //   `state.tabs[id]` lookup is typed as always-defined, so the
-                //   rule reads the guards protecting a missing key as redundant
-                //   and would have them deleted.
-                // - `import/no-duplicates` resolves as a rule name but never
-                //   fires under this setup, so it would be dead configuration.
+                // `typescript/no-unnecessary-condition` stays off.
+                // `noUncheckedIndexedAccess` cut its findings from 28 to 8, but
+                // the rest are still conditionals that are correct at runtime:
+                // `badges.ts` reads a module-scope flag that another call sets
+                // while it awaits, and `document.querySelector` is modelled as
+                // non-null. Acting on them would delete working guards, and
+                // suppressing each site would add more noise than signal.
+                //
+                // `import/no-duplicates` resolves as a rule name but never
+                // fires under this setup, so it would be dead configuration.
             },
             options: {
                 typeAware: true,

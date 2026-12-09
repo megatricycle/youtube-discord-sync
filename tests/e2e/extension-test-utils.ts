@@ -701,7 +701,7 @@ export async function isLatestChatVisible(
             const observer = new IntersectionObserver(
                 ([entry]) => {
                     observer.disconnect();
-                    resolve(entry.isIntersecting);
+                    resolve(entry?.isIntersecting ?? false);
                 },
                 { root: element },
             );

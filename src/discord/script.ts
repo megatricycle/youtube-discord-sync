@@ -41,6 +41,11 @@ function deriveIdentity(
     }
 
     const [, guildId] = match;
+
+    if (guildId === undefined) {
+        return { channelName: null, serverName: null };
+    }
+
     // Titles read "Discord | <channel> | <server>", so the channel is the
     // second segment and the server the third.
     const segments = title.split(' | ');
