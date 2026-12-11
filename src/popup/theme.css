@@ -25,6 +25,7 @@
     /* Sync status */
     --color-syncing: #34d399; /* emerald-400 */
     --color-paused: #a3a3a3; /* neutral-400 */
+    --color-warning: oklch(82.8% 0.189 84.429); /* amber-400 */
 
     /* Brands */
     --color-brand-discord: #5865f2;

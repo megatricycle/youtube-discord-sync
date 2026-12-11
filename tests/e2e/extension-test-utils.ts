@@ -658,7 +658,9 @@ export async function setVideoDuration(
                 target: { tabId },
                 world: 'ISOLATED',
                 func: (duration: number, videoSelector: string) => {
-                    const video = document.querySelector(videoSelector);
+                    const video = document.querySelector(
+                        videoSelector,
+                    ) as HTMLVideoElement | null;
                     if (!video) {
                         return;
                     }
@@ -666,6 +668,9 @@ export async function setVideoDuration(
                         configurable: true,
                         value: duration,
                     });
+                    // The content script recomputes the trimmed amount when
+                    // this fires; a silent override would never be noticed.
+                    video.dispatchEvent(new Event('durationchange'));
                 },
                 args: [durationSeconds, selector],
             });

@@ -1,5 +1,6 @@
 import { APP_NAME } from '../shared/appInfo';
 import {
+    isFiniteNumber,
     isNullableString,
     isRecord,
     isSourceTabStatus,
@@ -48,14 +49,23 @@ import {
 import { findSourceForHostname, isSourceId } from './sources';
 
 function isSourceTabReport(value: unknown): value is SourceTabReport {
+    if (
+        !isRecord(value) ||
+        !isSourceId(value.type) ||
+        !isSourceTabStatus(value.status) ||
+        !isNullableString(value.error) ||
+        typeof value.offset !== 'number' ||
+        !isNullableString(value.itemKey) ||
+        !(value.metadata === null || isRecord(value.metadata))
+    ) {
+        return false;
+    }
+
+    // Only YouTube measures a trimmed amount; a SPWN report has no such key.
     return (
-        isRecord(value) &&
-        isSourceId(value.type) &&
-        isSourceTabStatus(value.status) &&
-        isNullableString(value.error) &&
-        typeof value.offset === 'number' &&
-        isNullableString(value.itemKey) &&
-        (value.metadata === null || isRecord(value.metadata))
+        value.type !== 'youtube' ||
+        value.missingTimeSeconds === null ||
+        isFiniteNumber(value.missingTimeSeconds)
     );
 }
 

@@ -146,6 +146,11 @@ export function Discord() {
                 tabId={sourceInformation.id}
                 metadata={sourceInformation.metadata}
                 options={sourceInformation.options}
+                missingTimeSeconds={
+                    'missingTimeSeconds' in sourceInformation
+                        ? sourceInformation.missingTimeSeconds
+                        : null
+                }
             />
             <hr className="m-0" />
             <div className="p-4 flex flex-col justify-between grow">

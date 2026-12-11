@@ -35,7 +35,13 @@ export function isTabEntry(value: unknown): value is TabEntry {
             // fail this check on the next load, dropping the whole registry.
             isFiniteNumber(value.offset) &&
             typeof value.isPaused === 'boolean' &&
-            isNullableString(value.itemKey)
+            isNullableString(value.itemKey) &&
+            // `missingTimeSeconds` was added later, so a snapshot written by a
+            // previous build has no such key. Rejecting it would drop the whole
+            // registry - and every live sync - on the next worker start.
+            (value.missingTimeSeconds === undefined ||
+                value.missingTimeSeconds === null ||
+                isFiniteNumber(value.missingTimeSeconds))
         );
     }
 

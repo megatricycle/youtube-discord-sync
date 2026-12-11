@@ -1,5 +1,6 @@
 import { isRecord } from '../../shared/guards';
 import { serializeMetadata } from '../../shared/metadata';
+import { missingTimeSeconds } from '../../shared/missingTime';
 import type {
     SourceTabStatus,
     YouTubeMetadata,
@@ -29,6 +30,31 @@ function run(): void {
 
     let videoStreamElement: HTMLVideoElement | null = null;
 
+    /**
+     * How much of the broadcast this VOD is missing, derived from the window
+     * its metadata spans and the player's own length.
+     *
+     * The player is the only source of `duration`, so this is `null` until it
+     * exists and has loaded; `durationchange` re-inspects when it does.
+     */
+    function computeMissingTime(): number | null {
+        if (!metadata || !videoStreamElement) {
+            return null;
+        }
+
+        const { duration } = videoStreamElement;
+        const broadcastSeconds =
+            (metadata.endDateTime.getTime() -
+                metadata.startDateTime.getTime()) /
+            1000;
+
+        return missingTimeSeconds(
+            broadcastSeconds,
+            Number.isFinite(duration) ? duration : null,
+            metadata.isPremiere,
+        );
+    }
+
     const reporter = createReporter<YouTubeTabReport>({
         buildReport: () => ({
             type: 'youtube',
@@ -37,6 +63,7 @@ function run(): void {
             metadata: serializeMetadata(metadata),
             offset,
             itemKey: itemKey(),
+            missingTimeSeconds: computeMissingTime(),
         }),
         getTimestamp,
     });
@@ -74,7 +101,12 @@ function run(): void {
         return timestamp.toISOString();
     }
 
-    const instrumentVideo = createVideoInstrumenter(reporter.sendTimestamp);
+    const instrumentVideo = createVideoInstrumenter(reporter.sendTimestamp, {
+        // `duration` is what the trimmed-amount calculation needs, and it is
+        // not known when the player is first attached. A re-inspection turns
+        // the still-`null` value into a real one.
+        durationchange: () => inspect(true),
+    });
 
     const pendingRetry = createPendingRetry({
         isPending: () => status === 'pending',
@@ -93,7 +125,10 @@ function run(): void {
         const href = location.href;
         const rawMicroformat = microformatSource();
         const video = document.querySelector<HTMLVideoElement>('.video-stream');
-        const signature = `${href}\n${rawMicroformat ?? ''}`;
+        // The duration is part of the signature so a player that only now
+        // reported its length recomputes `missingTimeSeconds`, even if the
+        // microformat did not change.
+        const signature = `${href}\n${rawMicroformat ?? ''}\n${video?.duration ?? 'unknown'}`;
 
         if (gate.isRedundant(signature, force, video !== videoStreamElement)) {
             return;

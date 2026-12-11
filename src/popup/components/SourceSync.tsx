@@ -1,4 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FaExclamationTriangle } from 'react-icons/fa';
+import { formatMissingTime } from '../../shared/missingTime';
 import type { SourceCardMetadata, SourceSyncOptions } from '../../types';
 import { getPlaybackTimestamp, updateSourceSyncOptions } from '../utils/chrome';
 import { playbackTimestamp } from '../utils/queryKeys';
@@ -9,9 +11,15 @@ type SourceSyncProps = {
     tabId: number;
     metadata: SourceCardMetadata;
     options: SourceSyncOptions;
+    missingTimeSeconds?: number | null;
 };
 
-export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
+export function SourceSync({
+    tabId,
+    metadata,
+    options,
+    missingTimeSeconds = null,
+}: SourceSyncProps) {
     const queryClient = useQueryClient();
 
     // The background caches the timestamp reported by the content script, so
@@ -77,7 +85,7 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
                     </div>
                 </div>
             </div>
-            <div className="p-4">
+            <div className="p-4 flex flex-col gap-2">
                 <div className="flex items-center">
                     <label className="mr-2" htmlFor="sync-offset">
                         Offset:
@@ -102,6 +110,18 @@ export function SourceSync({ tabId, metadata, options }: SourceSyncProps) {
                     />
                     <span> seconds</span>
                 </div>
+                {missingTimeSeconds !== null && (
+                    <p className="mt-2 text-xs text-warning flex items-center gap-1">
+                        <FaExclamationTriangle
+                            aria-hidden
+                            className="size-3 shrink-0"
+                        />
+                        <span className="truncate">
+                            Missing {formatMissingTime(missingTimeSeconds)}.
+                            Chat can desync.
+                        </span>
+                    </p>
+                )}
             </div>
         </div>
     );

@@ -957,6 +957,49 @@ test('computes a premiere timestamp from its duration', async () => {
     // verify the premiere timestamp and matching chat visibility
     expect(eventTimestamp).toBe('2024-01-01T00:29:58.000Z');
     await expectLatestChatVisibility(discordPage, eventTimestamp, true);
+
+    // A premiere's window starts at its scheduled time, so the shorter video
+    // is not a cut and must not raise the desync warning.
+    expect(await popup.getByText(/Missing /).count()).toBe(0);
+});
+
+test('warns that a cut VOD will desync in both popups', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    const youtubePage = await createYouTubePage(youtubeFinishedFixture);
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+    await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
+
+    // The fixture's broadcast window is one hour; a 50-minute video leaves
+    // 10 minutes on the cutting-room floor.
+    await setVideoDuration(serviceWorker, youtubePage, 3000);
+
+    await youtubePage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup.getByText('Fixture finished livestream').waitFor({
+        state: 'visible',
+    });
+    await popup.getByText(/Missing 10m/).waitFor({ state: 'visible' });
+
+    // the same warning must show in the Discord popup once it follows the tab
+    await popup
+        .getByRole('button', { name: new RegExp(CHANNELS[0], 'i') })
+        .click();
+
+    await discordPage.bringToFront();
+    const discordPopup = await openPopup(serviceWorker);
+    await discordPopup
+        .getByText('Fixture finished livestream')
+        .waitFor({ state: 'visible' });
+    await discordPopup.getByText(/Missing 10m/).waitFor({ state: 'visible' });
 });
 
 test('shows no Discord tabs when none are open', async () => {

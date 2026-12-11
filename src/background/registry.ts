@@ -648,7 +648,14 @@ function toSourceTabInformation(entry: SourceTabEntry): SourceTabInformation {
     };
 
     if (entry.type === 'youtube') {
-        return { ...common, type: 'youtube', metadata: entry.metadata };
+        return {
+            ...common,
+            type: 'youtube',
+            metadata: entry.metadata,
+            // Normalised because a snapshot from an older build may not have
+            // carried the key at all.
+            missingTimeSeconds: entry.missingTimeSeconds ?? null,
+        };
     }
 
     return { ...common, type: 'spwn', metadata: entry.metadata };

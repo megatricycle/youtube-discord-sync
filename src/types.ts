@@ -109,6 +109,7 @@ export type SourceTabReportBase = {
 export type YouTubeTabReport = SourceTabReportBase & {
     type: 'youtube';
     metadata: SerializedYouTubeMetadata | null;
+    missingTimeSeconds: number | null;
 };
 
 export type SpwnTabReport = SourceTabReportBase & {
@@ -238,6 +239,7 @@ export type SourceTabInformationBase = {
 export type YouTubeTabInformation = SourceTabInformationBase & {
     type: 'youtube';
     metadata: SerializedYouTubeMetadata | null;
+    missingTimeSeconds: number | null;
 };
 
 export type SpwnTabInformation = SourceTabInformationBase & {

@@ -152,6 +152,11 @@ export function SourcePage({ source }: SourcePageProps) {
                 tabId={tabInformation.id}
                 metadata={tabInformation.metadata}
                 options={tabInformation.options}
+                missingTimeSeconds={
+                    'missingTimeSeconds' in tabInformation
+                        ? tabInformation.missingTimeSeconds
+                        : null
+                }
             />
             <hr className="m-0" />
 
