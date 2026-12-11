@@ -1,1 +1,1 @@
-export const APP_NAME = 'Discord Time Machine';
+export const APP_NAME = 'Replaycord';

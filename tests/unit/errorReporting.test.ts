@@ -78,7 +78,7 @@ describe('reportPopupError', () => {
 
         const [message, details] = log.mock.calls[0] ?? [];
 
-        expect(message).toBe('[Discord Time Machine] The source popup failed');
+        expect(message).toBe('[Replaycord] The source popup failed');
         expect(details).toEqual({
             view: 'source',
             tabId: 42,
@@ -113,7 +113,7 @@ describe('reportPopupWarning', () => {
 
         expect(warn).toHaveBeenCalledTimes(1);
         expect(warn.mock.calls[0]?.[0]).toBe(
-            '[Discord Time Machine] Falling back to the selector',
+            '[Replaycord] Falling back to the selector',
         );
         expect(warn.mock.calls[0]?.[1]).toEqual({
             view: 'discord',

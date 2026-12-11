@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
-    "name": "Discord Time Machine",
-    "description": "Replays Discord chat as it did in the past",
+    "name": "Replaycord",
+    "description": "Automatically scroll Discord chat to match the livestream replay you're watching",
     "version": "0.1",
     "action": {
         "default_popup": "popup/index.html"

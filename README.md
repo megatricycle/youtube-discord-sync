@@ -1,3 +1,5 @@
+# Replaycord
+
 ### TODO:
 
 - [ ] Support multiple syncs
