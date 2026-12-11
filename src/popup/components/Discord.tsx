@@ -1,4 +1,5 @@
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import type { DiscordTabInformation, SourceTabInformation } from '../../types';
 import {
     getDiscordTabInformation,
@@ -6,6 +7,7 @@ import {
     requireCurrentTabId,
     stopSourceSync,
 } from '../utils/chrome';
+import { reportPopupWarning } from '../utils/errorReporting';
 import { invalidateSyncState, pollWhileHealthy, RETRY } from '../utils/queries';
 import { queryKeys, sourceTabInformation } from '../utils/queryKeys';
 import { hasMetadata } from '../utils/tabInformation';
@@ -63,8 +65,50 @@ export function Discord() {
         refetchInterval: (query) => pollWhileHealthy(query),
     });
 
+    // A source tab that reports `error` has no metadata, so this page falls
+    // back to the selector without saying why. Log it once per distinct
+    // failure, otherwise the silent fallback looks like a bug.
+    const sourceErrorKey =
+        sourceInformation?.status === 'error'
+            ? `${sourceInformation.id}:${sourceInformation.error ?? ''}`
+            : null;
+    const warnedSourceError = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (
+            sourceErrorKey === null ||
+            warnedSourceError.current === sourceErrorKey
+        ) {
+            return;
+        }
+
+        warnedSourceError.current = sourceErrorKey;
+        reportPopupWarning(
+            {
+                view: 'discord',
+                tabId: tabInformation?.id,
+                sourceTabId: sourceInformation?.id,
+                sourceType: sourceInformation?.type,
+                status: 'error',
+                reportedError: sourceInformation?.error ?? null,
+            },
+            'The source tab reported an error; showing the sync selector',
+        );
+    }, [sourceErrorKey, sourceInformation, tabInformation?.id]);
+
     if (tabInformationError || sourceInformationError) {
-        return <ErrorPage />;
+        return (
+            <ErrorPage
+                errors={[tabInformationError, sourceInformationError]}
+                context={{
+                    view: 'discord',
+                    tabId: tabInformation?.id,
+                    sourceTabId: syncingSourceTabId ?? undefined,
+                    status: sourceInformation?.status,
+                    reportedError: sourceInformation?.error ?? null,
+                }}
+            />
+        );
     }
 
     if (!tabInformation || tabInformationIsLoading) {

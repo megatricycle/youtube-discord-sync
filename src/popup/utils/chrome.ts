@@ -37,9 +37,22 @@ export async function requireCurrentTabId(): Promise<number> {
  * content script directly.
  */
 async function sendRequest<T>(request: PopupRequest): Promise<T | null> {
-    const response = await chrome.runtime.sendMessage(request);
+    try {
+        const response = await chrome.runtime.sendMessage(request);
 
-    return (response ?? null) as T | null;
+        return (response ?? null) as T | null;
+    } catch (error) {
+        // A rejection is almost always "Receiving end does not exist": the
+        // service worker was not listening yet. Naming the request keeps the
+        // popup's console entry actionable.
+        throw new Error(
+            `The "${request.type}" request failed: ${failureMessage(error)}`,
+        );
+    }
+}
+
+function failureMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
 }
 
 export async function getTabContext(
@@ -67,7 +80,10 @@ export async function getSourceTabInformation(
     });
 
     if (!response) {
-        throw new Error('Failed to fetch tab information');
+        throw new Error(
+            `No information for source tab ${tabId}: its content script is ` +
+                'not registered yet (unsupported tab, or still loading).',
+        );
     }
 
     return response;
@@ -96,7 +112,10 @@ export async function getDiscordTabInformation(
     });
 
     if (!response) {
-        throw new Error('Failed to fetch tab information');
+        throw new Error(
+            `No information for Discord tab ${tabId}: its content script is ` +
+                'not registered yet (unsupported tab, or still loading).',
+        );
     }
 
     return response;

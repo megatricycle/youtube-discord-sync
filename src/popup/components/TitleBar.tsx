@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { APP_NAME } from '../../shared/appInfo';
 import logo from '../assets/logo.svg';
 
 type TitleBarProps = {
@@ -15,7 +16,7 @@ export function TitleBar({ className }: TitleBarProps) {
         >
             <img src={logo} alt="" width={16} height={16} />
             <span className="font-bold text-base tracking-wide">
-                Discord Time Machine
+                {APP_NAME}
             </span>
         </div>
     );

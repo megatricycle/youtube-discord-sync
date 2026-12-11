@@ -101,7 +101,30 @@ export function SourcePage({ source }: SourcePageProps) {
     }
 
     if (tabInformationError || tabInformation?.status === 'error') {
-        return <ErrorPage />;
+        const reportedStatus =
+            tabInformation?.status === 'error' ? tabInformation : null;
+
+        return (
+            <ErrorPage
+                errors={[
+                    tabInformationError,
+                    // A tab can report `error` without the query rejecting;
+                    // synthesize one so the console entry still has a cause.
+                    reportedStatus &&
+                        new Error(
+                            reportedStatus.error ??
+                                'The source tab reported an error',
+                        ),
+                ]}
+                context={{
+                    view: 'source',
+                    sourceType: source,
+                    tabId: tabInformation?.id,
+                    status: reportedStatus?.status,
+                    reportedError: reportedStatus?.error ?? null,
+                }}
+            />
+        );
     }
 
     const isLoading = tabInformationIsLoading || discordTabsIsLoading;

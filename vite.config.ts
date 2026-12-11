@@ -90,6 +90,11 @@ export default defineConfig(() => {
             outDir: '../dist',
             emptyOutDir: false,
             assetsDir: 'popup/assets',
+            // Console stacks are the primary debugging tool for this
+            // extension, and the content scripts are classic scripts, so each
+            // entry needs its own map. `.map` files are inert at runtime and
+            // are not chunks, so `singleChunkBuild` is unaffected.
+            sourcemap: true,
             rolldownOptions: {
                 input:
                     entry === null

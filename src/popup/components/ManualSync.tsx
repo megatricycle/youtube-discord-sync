@@ -97,7 +97,12 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
     }
 
     if (error) {
-        return <ErrorPage />;
+        return (
+            <ErrorPage
+                errors={[error]}
+                context={{ view: 'manual', tabId: discordTabId }}
+            />
+        );
     }
 
     if (isLoading || !manualSyncState) {

@@ -1,3 +1,4 @@
+import { APP_NAME } from '../shared/appInfo';
 import {
     isNullableString,
     isRecord,
@@ -327,14 +328,32 @@ async function handlePopupRequest(request: PopupRequest): Promise<unknown> {
     switch (request.type) {
         case 'get_tab_context':
             return resolveTabContext(request.tabId);
-        case 'get_source_tab_information':
-            return getSourceTabInformation(request.tabId);
+        case 'get_source_tab_information': {
+            const information = await getSourceTabInformation(request.tabId);
+
+            if (!information) {
+                console.warn(
+                    `No registered content script for source tab ${request.tabId}`,
+                );
+            }
+
+            return information;
+        }
         case 'get_discord_tabs':
             return getDiscordTabs();
         case 'get_source_tabs':
             return getSourceTabs();
-        case 'get_discord_tab_information':
-            return getDiscordTabInformation(request.tabId);
+        case 'get_discord_tab_information': {
+            const information = await getDiscordTabInformation(request.tabId);
+
+            if (!information) {
+                console.warn(
+                    `No registered content script for Discord tab ${request.tabId}`,
+                );
+            }
+
+            return information;
+        }
         case 'get_playback_timestamp':
             return {
                 timestamp: await getPlaybackTimestamp(request.tabId),
@@ -382,7 +401,7 @@ async function handlePopupRequest(request: PopupRequest): Promise<unknown> {
 }
 
 function run() {
-    console.log('Discord Time Machine VOD service worker is running.');
+    console.log(`${APP_NAME} VOD service worker is running.`);
 
     startActionBadges();
 
@@ -400,7 +419,12 @@ function run() {
             void handlePopupRequest(request)
                 .then((response) => sendResponse(response ?? null))
                 .catch((error: unknown) => {
-                    console.error('Failed to handle a popup request', error);
+                    // The popup only sees a null response, so the request type
+                    // has to be logged here for either console to be useful.
+                    console.error(
+                        `Failed to handle a "${request.type}" request`,
+                        error,
+                    );
                     sendResponse(null);
                 });
 
